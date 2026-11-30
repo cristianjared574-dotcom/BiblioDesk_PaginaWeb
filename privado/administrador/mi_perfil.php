@@ -262,46 +262,41 @@ $rolEtiqueta = strtolower($perfil['rol'] !== '' ? $perfil['rol'] : (string)($_SE
         }
         .layout-panel {
             display: flex;
+            align-items: flex-start;
             width: 100%;
             min-height: 100vh;
         }
+
+        /* Barra lateral izquierda (fija y unificada) */
         .sidebar-bd {
-            width: 230px;
-            min-width: 230px;
+            position: sticky;
+            top: 0;
+            width: 240px;
+            min-width: 240px;
+            height: 100vh;
+            flex-shrink: 0;
             background-color: #3b2316;
             color: #f5efe6;
             padding: 1.5rem 1rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-        }
-        .brand-title {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.35rem;
-            line-height: 1.15;
-            color: #ffffff;
-        }
-        .brand-sub {
-            font-size: 0.62rem;
-            letter-spacing: 0.08em;
-            color: #d8b467;
-            text-transform: uppercase;
+            overflow-y: auto;
         }
         .sidebar-label {
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             letter-spacing: 0.08em;
             color: #d8b467;
-            margin: 1.1rem 0.75rem 0.45rem;
+            margin: 1rem 0.75rem 0.5rem;
             text-transform: uppercase;
-            font-weight: 600;
         }
         .sidebar-link {
             display: block;
-            padding: 0.58rem 0.85rem;
+            padding: 0.6rem 0.85rem;
             border-radius: 6px;
-            color: #efe6d8;
+            color: #f5efe6;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             margin-bottom: 0.2rem;
         }
         .sidebar-link:hover {
@@ -318,14 +313,19 @@ $rolEtiqueta = strtolower($perfil['rol'] !== '' ? $perfil['rol'] : (string)($_SE
             color: #2c241e;
             border: none;
             width: 100%;
-            padding: 0.55rem 0.85rem;
+            padding: 0.6rem;
             border-radius: 6px;
-            font-size: 0.88rem;
             font-weight: 500;
             text-align: center;
             text-decoration: none;
             display: block;
         }
+        .btn-logout:hover {
+            background-color: #e3d4b0;
+            color: #2c241e;
+        }
+
+        /* Área principal */
         .main-bd {
             flex: 1;
             display: flex;
@@ -333,6 +333,9 @@ $rolEtiqueta = strtolower($perfil['rol'] !== '' ? $perfil['rol'] : (string)($_SE
             min-width: 0;
         }
         .topbar-bd {
+            position: sticky;
+            top: 0;
+            z-index: 10;
             background-color: #f3e8cf;
             padding: 0.7rem 2.25rem;
             display: flex;
@@ -415,7 +418,12 @@ $rolEtiqueta = strtolower($perfil['rol'] !== '' ? $perfil['rol'] : (string)($_SE
         }
         @media (max-width: 767.98px) {
             .layout-panel { flex-direction: column; }
-            .sidebar-bd { width: 100%; min-width: 100%; }
+            .sidebar-bd {
+                position: static;
+                width: 100%;
+                min-width: 100%;
+                height: auto;
+            }
             .content-bd { padding: 1.5rem 1rem; }
         }
     </style>
@@ -425,8 +433,8 @@ $rolEtiqueta = strtolower($perfil['rol'] !== '' ? $perfil['rol'] : (string)($_SE
     <aside class="sidebar-bd">
         <div>
             <div class="px-2 mb-2">
-                <div class="brand-title">BiblioDesk</div>
-                <div class="brand-sub">Un espacio para descubrir</div>
+                <div style="font-family: Georgia, serif; font-size: 1.35rem;">BiblioDesk</div>
+                <div style="font-size: 0.65rem; letter-spacing: 0.08em; color: #d8b467;">UN ESPACIO PARA DESCUBRIR</div>
             </div>
             <div class="sidebar-label">Administrador</div>
             <nav>

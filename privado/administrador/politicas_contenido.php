@@ -323,18 +323,30 @@ $tarjetasSeccion = [
         }
         .layout-panel {
             display: flex;
+            align-items: flex-start;
             width: 100%;
             min-height: 100vh;
         }
+
+        /* Barra lateral izquierda (fija y unificada) */
         .sidebar-bd {
-            width: 230px;
-            min-width: 230px;
+            position: sticky;
+            top: 0;
+            width: 240px;
+            min-width: 240px;
+            height: 100vh;
+            flex-shrink: 0;
             background-color: #3b2316;
             color: #f5efe6;
             padding: 1.5rem 1rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            overflow-y: auto;
+        }
+        .brand-box {
+            padding: 0 0.5rem 0.5rem;
+            margin-bottom: 0.5rem;
         }
         .brand-title {
             font-family: Georgia, "Times New Roman", serif;
@@ -343,26 +355,25 @@ $tarjetasSeccion = [
             color: #ffffff;
         }
         .brand-sub {
-            font-size: 0.62rem;
+            font-size: 0.65rem;
             letter-spacing: 0.08em;
             color: #d8b467;
             text-transform: uppercase;
         }
         .sidebar-label {
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             letter-spacing: 0.08em;
             color: #d8b467;
-            margin: 1.1rem 0.75rem 0.45rem;
+            margin: 1rem 0.75rem 0.5rem;
             text-transform: uppercase;
-            font-weight: 600;
         }
         .sidebar-link {
             display: block;
-            padding: 0.58rem 0.85rem;
+            padding: 0.6rem 0.85rem;
             border-radius: 6px;
-            color: #efe6d8;
+            color: #f5efe6;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             margin-bottom: 0.2rem;
         }
         .sidebar-link:hover {
@@ -379,14 +390,19 @@ $tarjetasSeccion = [
             color: #2c241e;
             border: none;
             width: 100%;
-            padding: 0.55rem 0.85rem;
+            padding: 0.6rem;
             border-radius: 6px;
-            font-size: 0.88rem;
             font-weight: 500;
             text-align: center;
             text-decoration: none;
             display: block;
         }
+        .btn-logout:hover {
+            background-color: #e3d4b0;
+            color: #2c241e;
+        }
+
+        /* Área principal y barra superior fija */
         .main-bd {
             flex: 1;
             display: flex;
@@ -394,6 +410,9 @@ $tarjetasSeccion = [
             min-width: 0;
         }
         .topbar-bd {
+            position: sticky;
+            top: 0;
+            z-index: 10;
             background-color: #f3e8cf;
             padding: 0.7rem 2.25rem;
             display: flex;
@@ -404,11 +423,19 @@ $tarjetasSeccion = [
         }
         .content-bd {
             padding: 2rem 2.5rem;
-            max-width: 1160px;
+            max-width: 1120px;
+        }
+        .kicker-bd {
+            font-size: 0.72rem;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: #8c3b2b;
+            font-weight: 600;
+            margin-bottom: 0.35rem;
         }
         .title-bd {
             font-family: Georgia, "Times New Roman", serif;
-            font-size: 2.25rem;
+            font-size: 2.3rem;
             color: #2c241e;
             margin: 0 0 0.35rem 0;
             line-height: 1.15;
@@ -416,7 +443,7 @@ $tarjetasSeccion = [
         .subtitle-bd {
             color: #5c4d40;
             font-size: 0.96rem;
-            margin-bottom: 1.4rem;
+            margin-bottom: 1.5rem;
         }
         .banner-bd {
             background-color: #f3e8cf;
@@ -467,7 +494,7 @@ $tarjetasSeccion = [
             background-color: #721712;
             color: #ffffff;
             border: none;
-            padding: 0.48rem 0.95rem;
+            padding: 0.52rem 1.05rem;
             border-radius: 6px;
             font-size: 0.84rem;
             font-weight: 500;
@@ -482,7 +509,7 @@ $tarjetasSeccion = [
             background-color: #efe4c8;
             color: #2c241e;
             border: none;
-            padding: 0.48rem 0.95rem;
+            padding: 0.52rem 1.05rem;
             border-radius: 6px;
             font-size: 0.84rem;
             font-weight: 500;
@@ -490,14 +517,14 @@ $tarjetasSeccion = [
             display: inline-block;
         }
         .btn-crema:hover {
-            background-color: #e4d4ad;
+            background-color: #e3d4b0;
             color: #2c241e;
         }
         .editor-box-bd {
             background-color: #fdfbf7;
             border: 1px solid #eee5d4;
             border-radius: 8px;
-            padding: 1.5rem 1.6rem;
+            padding: 1.65rem 1.8rem;
             margin-top: 0.5rem;
         }
         .field-label-bd {
@@ -511,7 +538,7 @@ $tarjetasSeccion = [
             background-color: #ffffff;
             border: 1px solid #e7decb;
             border-radius: 6px;
-            padding: 0.52rem 0.8rem;
+            padding: 0.55rem 0.85rem;
             font-size: 0.88rem;
             color: #2c241e;
             width: 100%;
@@ -526,18 +553,23 @@ $tarjetasSeccion = [
         }
         .dialog-title-bd {
             font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.55rem;
+            font-size: 1.65rem;
             color: #2c241e;
             margin: 0 0 0.65rem 0;
         }
         .dialog-text-bd {
-            font-size: 0.9rem;
+            font-size: 0.86rem;
             color: #5c4d40;
             margin-bottom: 1.5rem;
         }
         @media (max-width: 767.98px) {
             .layout-panel { flex-direction: column; }
-            .sidebar-bd { width: 100%; min-width: 100%; }
+            .sidebar-bd {
+                position: static;
+                width: 100%;
+                min-width: 100%;
+                height: auto;
+            }
             .content-bd { padding: 1.5rem 1rem; }
         }
     </style>
@@ -546,9 +578,9 @@ $tarjetasSeccion = [
 <div class="layout-panel">
     <aside class="sidebar-bd">
         <div>
-            <div class="px-2 mb-2">
+            <div class="brand-box">
                 <div class="brand-title">BiblioDesk</div>
-                <div class="brand-sub">Un espacio para descubrir</div>
+                <div class="brand-sub">UN ESPACIO PARA DESCUBRIR</div>
             </div>
             <div class="sidebar-label">Administrador</div>
             <nav>
@@ -581,6 +613,7 @@ $tarjetasSeccion = [
                 <div class="mb-3">
                     <a href="politicas_contenido.php" class="btn-crema">Volver a contenido</a>
                 </div>
+                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
                 <h1 class="title-bd"><?= htmlspecialchars($etiquetaPub, ENT_QUOTES, 'UTF-8') ?></h1>
                 <p class="subtitle-bd">Vista de consulta de la sección guardada en la base de datos.</p>
 
@@ -605,6 +638,7 @@ $tarjetasSeccion = [
                 </div>
 
             <?php elseif ($seccionActiva === ''): ?>
+                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
                 <h1 class="title-bd">Políticas y contenido</h1>
                 <p class="subtitle-bd">Administra la información del sitio público por sección. Revisa los cambios antes de publicarlos.</p>
 
@@ -680,6 +714,7 @@ $tarjetasSeccion = [
                 <div class="mb-3">
                     <a href="politicas_contenido.php" class="btn-crema">Volver a contenido</a>
                 </div>
+                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
                 <h1 class="title-bd"><?= htmlspecialchars($metaSec[0], ENT_QUOTES, 'UTF-8') ?></h1>
                 <p class="subtitle-bd mb-2"><?= htmlspecialchars($metaSec[1], ENT_QUOTES, 'UTF-8') ?></p>
                 <div class="mb-3">
