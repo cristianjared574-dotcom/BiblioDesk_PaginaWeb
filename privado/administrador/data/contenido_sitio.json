@@ -1,0 +1,88 @@
+{
+    "nosotros": {
+        "estado_borrador": "Borrador · Pendiente de publicación",
+        "titulo_pagina": "Conócenos",
+        "subtitulo": "Un lugar par a leer, aprender y compartir.",
+        "nombre_biblioteca": "Biblioteca Pública Regional Lic. Benito Pablo Juárez García",
+        "localidad": "Huejutla de Reyes, Hidalgo",
+        "quienes_somos": "Acercamos los servicios de la biblioteca a la comunidad mediante un catálogo fácil de consultar.",
+        "historia": "Incorpora la reseña histórica validada por la institución.",
+        "mision": "Facilitar el acceso a la información y acercar la lectura a la comunidad.",
+        "vision": "Contribuir a una biblioteca conectada con sus lectores.",
+        "objetivos": "Facilitar la búsqueda de libros, orientar sobre los servicios y ofrecer una navegación accesible.",
+        "url_publica": "..\/..\/index.php#nosotros"
+    },
+    "servicios": {
+        "estado_borrador": "Borrador · Pendiente de publicación",
+        "titulo_pagina": "Servicios y préstamos",
+        "subtitulo": "Conoce cómo solicitar un libro y preparar tu visita.",
+        "como_solicitar": "1. Busca un libro. 2. Inicia sesión y envía tu solicitud. 3. Espera la aprobación y recoge el ejemplar.",
+        "horarios": "Completar con el horario aprobado por la biblioteca",
+        "servicios_bib": "Consulta del catálogo, orientación y préstamo de ejemplares.",
+        "normas_uso": "Cuida los materiales y devuélvelos en la fecha indicada.",
+        "pregunta_frecuente": "¿Necesito una cuenta para consultar los libros?",
+        "respuesta_faq": "Puedes consultar el catálogo público. Para solicitar un préstamo necesitas iniciar sesión.",
+        "url_publica": "..\/..\/index.php#servicios"
+    },
+    "contacto": {
+        "estado_borrador": "Borrador · Pendiente de publicación",
+        "nombre_biblioteca": "Biblioteca Pública Regional Lic. Benito Pablo Juárez García",
+        "direccion": "Completar con la dirección institucional",
+        "municipio_estado": "Huejutla de Reyes, Hidalgo",
+        "telefono": "Completar con el teléfono institucional",
+        "correo": "Completar con el correo institucional",
+        "enlace_mapa": "Agregar enlace de ubicación",
+        "redes_sociales": "Agregar enlaces oficiales",
+        "url_publica": "..\/..\/index.php#contacto"
+    },
+    "politicas": {
+        "estado_borrador": "Borrador · Pendiente de publicación",
+        "dias_prestamo": "14",
+        "max_prestamos": "3",
+        "dias_recoger": "3",
+        "requisitos": "Cuenta activa y sin préstamos atrasados.",
+        "reglamento": "Recoge el ejemplar antes del plazo indicado y devuélvelo en la fecha acordada.",
+        "aviso_privacidad": "Incorporar el aviso de privacidad validado por la institución.",
+        "politicas_uso": "Incorporar las condiciones de uso aprobadas.",
+        "url_publica": "..\/..\/index.php#politicas"
+    },
+    "noticias": {
+        "estado_borrador": "Borrador · Pendiente de publicación",
+        "url_publica": "..\/..\/index.php#noticias",
+        "items": [
+            {
+                "id": 1,
+                "titulo": "Charlas y actividades culturales",
+                "tipo": "Evento",
+                "tipo_campo": "Actividad cultural",
+                "estado": "Publicada",
+                "fecha": "18\/11\/2026",
+                "imagen": "charlas-biblioteca.jpg",
+                "texto_alt": "Encuentros, charlas y actividades culturales para la comunidad.",
+                "descripcion": "Encuentros, charlas y actividades culturales para la comunidad."
+            },
+            {
+                "id": 2,
+                "titulo": "Ajedrez en la biblioteca",
+                "tipo": "Actividad",
+                "tipo_campo": "Actividad cultural",
+                "estado": "Borrador",
+                "fecha": "18\/11\/2026",
+                "imagen": "ajedrez-biblioteca.jpg",
+                "texto_alt": "Dos lectores jugando ajedrez en la biblioteca",
+                "descripcion": "El ajedrez favorece la concentración, el pensamiento estratégico y la convivencia."
+            },
+            {
+                "id": 3,
+                "titulo": "Lectura y aprendizaje infantil",
+                "tipo": "Actividad",
+                "tipo_campo": "Actividad cultural",
+                "estado": "Publicada",
+                "fecha": "18\/11\/2026",
+                "imagen": "lectura-infantil.jpg",
+                "texto_alt": "Lectura y actividades educativas para niñas y niños.",
+                "descripcion": "Lectura y actividades educativas para niñas y niños."
+            }
+        ]
+    }
+}
