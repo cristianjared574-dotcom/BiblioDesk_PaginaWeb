@@ -19,10 +19,48 @@ mysqli_set_charset($conexion, 'utf8mb4');
 $nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
+// Cargar catálogos para los filtros
+$autoresFiltro = [];
+$resAut = mysqli_query($conexion, "SELECT ID_AUTOR, NOMBRE_COMPLETO FROM AUTOR ORDER BY NOMBRE_COMPLETO ASC");
+if ($resAut) {
+    while ($fila = mysqli_fetch_assoc($resAut)) {
+        $autoresFiltro[] = $fila;
+    }
+    mysqli_free_result($resAut);
+}
+
+$categoriasFiltro = [];
+$resCat = mysqli_query($conexion, "SELECT ID_CATEGORIA, NOMBRE_CATEGORIA FROM CATEGORIA ORDER BY NOMBRE_CATEGORIA ASC");
+if ($resCat) {
+    while ($fila = mysqli_fetch_assoc($resCat)) {
+        $categoriasFiltro[] = $fila;
+    }
+    mysqli_free_result($resCat);
+}
+
+$editorialesFiltro = [];
+$resEd = mysqli_query($conexion, "SELECT ID_EDITORIAL, NOMBRE_EDITORIAL FROM EDITORIAL ORDER BY NOMBRE_EDITORIAL ASC");
+if ($resEd) {
+    while ($fila = mysqli_fetch_assoc($resEd)) {
+        $editorialesFiltro[] = $fila;
+    }
+    mysqli_free_result($resEd);
+}
+
 $buscar = trim((string)($_GET['buscar'] ?? ''));
+$idAutorFiltro = isset($_GET['id_autor']) && ctype_digit((string)$_GET['id_autor']) ? (int)$_GET['id_autor'] : 0;
+$idCategoriaFiltro = isset($_GET['id_categoria']) && ctype_digit((string)$_GET['id_categoria']) ? (int)$_GET['id_categoria'] : 0;
+$idEditorialFiltro = isset($_GET['id_editorial']) && ctype_digit((string)$_GET['id_editorial']) ? (int)$_GET['id_editorial'] : 0;
 $estado = strtoupper(trim((string)($_GET['estado'] ?? '')));
 $estadoValido = in_array($estado, ['ACTIVO', 'INACTIVO'], true) ? $estado : '';
-$hayFiltro = ($buscar !== '' || $estadoValido !== '');
+
+$hayFiltro = (
+    $buscar !== '' ||
+    $idAutorFiltro > 0 ||
+    $idCategoriaFiltro > 0 ||
+    $idEditorialFiltro > 0 ||
+    $estadoValido !== ''
+);
 
 $mensajes = [
     'registrado'  => ['tipo' => 'success', 'texto' => 'El libro se registró correctamente.'],
@@ -37,9 +75,11 @@ $sql = "SELECT
             L.TITULO,
             L.ESTADO,
             C.NOMBRE_CATEGORIA,
+            E.NOMBRE_EDITORIAL,
             GROUP_CONCAT(DISTINCT A.NOMBRE_COMPLETO ORDER BY A.NOMBRE_COMPLETO SEPARATOR ', ') AS AUTORES
         FROM LIBRO L
         INNER JOIN CATEGORIA C ON L.ID_CATEGORIA = C.ID_CATEGORIA
+        INNER JOIN EDITORIAL E ON L.ID_EDITORIAL = E.ID_EDITORIAL
         LEFT JOIN LIBRO_AUTOR LA ON L.ID_LIBRO = LA.ID_LIBRO
         LEFT JOIN AUTOR A ON LA.ID_AUTOR = A.ID_AUTOR
         WHERE 1=1";
@@ -48,10 +88,32 @@ $tipos = '';
 $params = [];
 
 if ($buscar !== '') {
-    $sql .= " AND (L.CLAVE_LIBRO LIKE ? OR L.TITULO LIKE ? OR C.NOMBRE_CATEGORIA LIKE ? OR A.NOMBRE_COMPLETO LIKE ?)";
+    $sql .= " AND (L.CLAVE_LIBRO LIKE ? OR L.TITULO LIKE ? OR C.NOMBRE_CATEGORIA LIKE ? OR E.NOMBRE_EDITORIAL LIKE ? OR A.NOMBRE_COMPLETO LIKE ?)";
     $like = "%{$buscar}%";
-    $tipos .= 'ssss';
-    array_push($params, $like, $like, $like, $like);
+    $tipos .= 'sssss';
+    array_push($params, $like, $like, $like, $like, $like);
+}
+
+if ($idCategoriaFiltro > 0) {
+    $sql .= " AND L.ID_CATEGORIA = ?";
+    $tipos .= 'i';
+    $params[] = $idCategoriaFiltro;
+}
+
+if ($idEditorialFiltro > 0) {
+    $sql .= " AND L.ID_EDITORIAL = ?";
+    $tipos .= 'i';
+    $params[] = $idEditorialFiltro;
+}
+
+if ($idAutorFiltro > 0) {
+    $sql .= " AND EXISTS (
+                SELECT 1 FROM LIBRO_AUTOR LA_FILTRO
+                WHERE LA_FILTRO.ID_LIBRO = L.ID_LIBRO
+                  AND LA_FILTRO.ID_AUTOR = ?
+              )";
+    $tipos .= 'i';
+    $params[] = $idAutorFiltro;
 }
 
 if ($estadoValido !== '') {
@@ -60,7 +122,7 @@ if ($estadoValido !== '') {
     $params[] = $estadoValido;
 }
 
-$sql .= " GROUP BY L.ID_LIBRO, L.CLAVE_LIBRO, L.TITULO, L.ESTADO, C.NOMBRE_CATEGORIA
+$sql .= " GROUP BY L.ID_LIBRO, L.CLAVE_LIBRO, L.TITULO, L.ESTADO, C.NOMBRE_CATEGORIA, E.NOMBRE_EDITORIAL
           ORDER BY L.ID_LIBRO DESC";
 
 $stmt = mysqli_prepare($conexion, $sql);
@@ -186,7 +248,6 @@ $enlacesMenu = [
             align-items: center;
             justify-content: space-between;
             width: 100%;
-            border-bottom: 1px solid #e5dcc8;
         }
         .topbar-usuario {
             margin-left: auto;
@@ -218,12 +279,13 @@ $enlacesMenu = [
         }
         .tabla-bibliodesk thead th {
             background-color: #f3ead3;
-            color: #a66a4e;
+            color: #2c241e;
             font-weight: 600;
             border: none;
             padding: 12px 14px;
         }
         .tabla-bibliodesk tbody td {
+            color: #2c241e;
             padding: 14px;
             border-color: #f0e9d8;
             vertical-align: middle;
@@ -233,15 +295,16 @@ $enlacesMenu = [
             border-color: #e6decb;
         }
         .btn-guinda {
-            background-color: #7a1c1c;
-            color: #fff;
+            background-color: #691b14;
+            color: #ffffff;
             border: none;
         }
-        .btn-guinda:hover {
-            background-color: #5e1313;
-            color: #fff;
+        .btn-guinda:hover,
+        .btn-guinda:focus,
+        .btn-guinda:active {
+            background-color: #51130e;
+            color: #ffffff;
         }
-
         @media (max-width: 767.98px) {
             .layout-panel {
                 flex-direction: column;
@@ -265,13 +328,13 @@ $enlacesMenu = [
             <div style="font-size: 0.65rem; letter-spacing: 0.08em; color: #e8dccb;">UN ESPACIO PARA DESCUBRIR</div>
         </a>
 
-        <div class="sidebar-subtitulo"><?= htmlspecialchars($rol) ?></div>
+        <div class="sidebar-subtitulo"><?= htmlspecialchars($rol, ENT_QUOTES, 'UTF-8') ?></div>
 
         <nav aria-label="Navegación de bibliotecario">
             <?php foreach ($enlacesMenu as $item): ?>
-                <a href="<?= htmlspecialchars($item['href']) ?>"
+                <a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>"
                    class="sidebar-link <?= !empty($item['activo']) ? 'activo' : '' ?>">
-                    <?= htmlspecialchars($item['label']) ?>
+                    <?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
             <?php endforeach; ?>
         </nav>
@@ -280,10 +343,10 @@ $enlacesMenu = [
     </aside>
 
     <div class="contenido-derecho">
-        <header class="topbar-crema sticky-top">
-            <span class="small fw-bold">Gestión de libros</span>
+        <header class="topbar-crema">
+            <span class="small text-muted">Gestión de libros</span>
             <span class="topbar-usuario">
-                <?= htmlspecialchars($nombre) ?> &middot; <?= htmlspecialchars(strtolower($rol)) ?>
+                <?= htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8') ?> &middot; <?= htmlspecialchars(strtolower($rol), ENT_QUOTES, 'UTF-8') ?>
             </span>
         </header>
 
@@ -299,22 +362,61 @@ $enlacesMenu = [
             <p class="text-muted mb-4">Consulta y organiza los registros de la biblioteca.</p>
 
             <?php if ($alerta !== null): ?>
-                <div class="alert alert-<?= htmlspecialchars($alerta['tipo']) ?> py-2">
-                    <?= htmlspecialchars($alerta['texto']) ?>
+                <div class="alert alert-<?= htmlspecialchars($alerta['tipo'], ENT_QUOTES, 'UTF-8') ?> py-2">
+                    <?= htmlspecialchars($alerta['texto'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
             <?php endif; ?>
 
             <form method="GET" action="registros_libros.php" class="panel-filtro mb-4">
                 <div class="row g-3 align-items-end">
-                    <div class="col-12 col-md-7 col-lg-8">
+                    <div class="col-12 col-md-6 col-lg-4">
                         <label for="buscar" class="form-label fw-semibold small">
-                            Buscar por nombre, código o datos del registro
+                            Buscar por clave, título o datos
                         </label>
                         <input type="text" name="buscar" id="buscar" class="form-control"
-                               value="<?= htmlspecialchars($buscar) ?>">
+                               value="<?= htmlspecialchars($buscar, ENT_QUOTES, 'UTF-8') ?>">
                     </div>
 
                     <div class="col-12 col-sm-6 col-md-3 col-lg-2">
+                        <label for="id_autor" class="form-label fw-semibold small">Autor</label>
+                        <select name="id_autor" id="id_autor" class="form-select">
+                            <option value="">Todos</option>
+                            <?php foreach ($autoresFiltro as $aut): ?>
+                                <option value="<?= (int)$aut['ID_AUTOR'] ?>"
+                                    <?= $idAutorFiltro === (int)$aut['ID_AUTOR'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string)$aut['NOMBRE_COMPLETO'], ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-md-3 col-lg-2">
+                        <label for="id_categoria" class="form-label fw-semibold small">Categoría</label>
+                        <select name="id_categoria" id="id_categoria" class="form-select">
+                            <option value="">Todas</option>
+                            <?php foreach ($categoriasFiltro as $cat): ?>
+                                <option value="<?= (int)$cat['ID_CATEGORIA'] ?>"
+                                    <?= $idCategoriaFiltro === (int)$cat['ID_CATEGORIA'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string)$cat['NOMBRE_CATEGORIA'], ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                        <label for="id_editorial" class="form-label fw-semibold small">Editorial</label>
+                        <select name="id_editorial" id="id_editorial" class="form-select">
+                            <option value="">Todas</option>
+                            <?php foreach ($editorialesFiltro as $ed): ?>
+                                <option value="<?= (int)$ed['ID_EDITORIAL'] ?>"
+                                    <?= $idEditorialFiltro === (int)$ed['ID_EDITORIAL'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string)$ed['NOMBRE_EDITORIAL'], ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-2">
                         <label for="estado" class="form-label fw-semibold small">Estado</label>
                         <select name="estado" id="estado" class="form-select">
                             <option value="">Todos</option>
@@ -323,8 +425,11 @@ $enlacesMenu = [
                         </select>
                     </div>
 
-                    <div class="col-12 col-sm-6 col-md-2 col-lg-2 d-grid">
-                        <button type="submit" class="btn btn-guinda">Buscar</button>
+                    <div class="col-12 d-flex flex-wrap justify-content-end gap-2">
+                        <?php if ($hayFiltro): ?>
+                            <a href="registros_libros.php" class="btn btn-outline-secondary">Limpiar filtros</a>
+                        <?php endif; ?>
+                        <button type="submit" class="btn btn-guinda px-4">Buscar</button>
                     </div>
                 </div>
             </form>
@@ -338,6 +443,7 @@ $enlacesMenu = [
                                 <th>Libro</th>
                                 <th>Autores</th>
                                 <th>Categoría</th>
+                                <th>Editorial</th>
                                 <th>Estado</th>
                                 <th>Acciones</th>
                             </tr>
@@ -346,11 +452,12 @@ $enlacesMenu = [
                             <?php if ($libros !== []): ?>
                                 <?php foreach ($libros as $libro): ?>
                                     <tr>
-                                        <td><?= htmlspecialchars((string)$libro['CLAVE_LIBRO']) ?></td>
-                                        <td><?= htmlspecialchars((string)$libro['TITULO']) ?></td>
-                                        <td><?= htmlspecialchars((string)($libro['AUTORES'] ?? 'Sin autor')) ?></td>
-                                        <td><?= htmlspecialchars((string)$libro['NOMBRE_CATEGORIA']) ?></td>
-                                        <td><?= htmlspecialchars(ucfirst(strtolower((string)$libro['ESTADO']))) ?></td>
+                                        <td><?= htmlspecialchars((string)$libro['CLAVE_LIBRO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string)$libro['TITULO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string)($libro['AUTORES'] ?? 'Sin autor'), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string)$libro['NOMBRE_CATEGORIA'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string)$libro['NOMBRE_EDITORIAL'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars(ucfirst(strtolower((string)$libro['ESTADO'])), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td class="text-nowrap">
                                             <a href="libro_registrar.php?id=<?= (int)$libro['ID_LIBRO'] ?>"
                                                class="text-decoration-none text-dark">Ver / editar</a>
@@ -359,7 +466,7 @@ $enlacesMenu = [
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted">
+                                    <td colspan="7" class="text-center py-4 text-muted">
                                         <?= $hayFiltro
                                             ? 'No se encontraron libros que coincidan con el filtro.'
                                             : 'No hay libros registrados todavía.' ?>
