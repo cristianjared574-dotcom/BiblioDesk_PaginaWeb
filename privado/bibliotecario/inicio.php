@@ -12,9 +12,6 @@ require_once __DIR__ . '/../../config/conexion.php';
 $nombreUsuario = $_SESSION['admin_nombre'] ?? 'Usuario';
 $rolEtiqueta = strtolower($_SESSION['rol'] ?? 'bibliotecario');
 
-/**
- * Ejecuta una consulta de conteo en MySQLi procedimental y devuelve 0 si falla o no existe la columna.
- */
 function bd_contar_filas($conexion, $sql) {
     if (!isset($conexion) || !($conexion instanceof mysqli)) {
         return 0;
