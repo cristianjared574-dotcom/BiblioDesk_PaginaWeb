@@ -2,21 +2,21 @@
 session_start();
 
 // Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'BIBLIOTECARIO') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
 
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+if (!isset($conexion)) {
     http_response_code(500);
     exit('Error de conexión con la base de datos.');
 }
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
+$nombre = (string)($_SESSION['admin_nombre'] ?? 'Usuario');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
 // Cargar catálogos para los filtros
@@ -54,13 +54,7 @@ $idEditorialFiltro = isset($_GET['id_editorial']) && ctype_digit((string)$_GET['
 $estado = strtoupper(trim((string)($_GET['estado'] ?? '')));
 $estadoValido = in_array($estado, ['ACTIVO', 'INACTIVO'], true) ? $estado : '';
 
-$hayFiltro = (
-    $buscar !== '' ||
-    $idAutorFiltro > 0 ||
-    $idCategoriaFiltro > 0 ||
-    $idEditorialFiltro > 0 ||
-    $estadoValido !== ''
-);
+$hayFiltro = ($buscar !== '' || $idAutorFiltro > 0 || $idCategoriaFiltro > 0 || $idEditorialFiltro > 0 || $estadoValido !== '');
 
 $mensajes = [
     'registrado'  => ['tipo' => 'success', 'texto' => 'El libro se registró correctamente.'],

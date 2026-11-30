@@ -2,7 +2,7 @@
 session_start();
 
 // Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'BIBLIOTECARIO') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
@@ -17,11 +17,7 @@ $rol = strtolower($_SESSION['rol'] ?? 'bibliotecario');
 $buscar = trim($_GET['buscar'] ?? '');
 $estado = trim($_GET['estado'] ?? '');
 
-$sql = "SELECT E.ID_EJEMPLAR, E.CODIGO_EJEMPLAR, L.TITULO, E.LOCALIZACION, E.ESTADO_FISICO, E.DISPONIBILIDAD
-        FROM EJEMPLAR E
-        INNER JOIN LIBRO L ON E.ID_LIBRO = L.ID_LIBRO
-        WHERE 1=1";
-
+$sql = "SELECT E.ID_EJEMPLAR, E.CODIGO_EJEMPLAR, L.TITULO, E.LOCALIZACION, E.ESTADO_FISICO, E.DISPONIBILIDAD FROM EJEMPLAR E INNER JOIN LIBRO L ON E.ID_LIBRO = L.ID_LIBRO WHERE 1=1";
 $tipos = '';
 $params = [];
 

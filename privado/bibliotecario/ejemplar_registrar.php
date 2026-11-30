@@ -1,9 +1,9 @@
 <?php
 session_start();
 
-// Candado de seguridad.
-if (!isset($_SESSION['admin_id'])) {
-    header('Location: login.php');
+// Candado de seguridad: sesión activa y rol BIBLIOTECARIO
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
+    header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
 
@@ -11,7 +11,7 @@ require_once __DIR__ . '/../../config/conexion.php';
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombre = $_SESSION['admin_nombre'] ?? 'Alex';
+$nombre = $_SESSION['admin_nombre'] ?? 'Usuario';
 $rol = strtolower($_SESSION['rol'] ?? 'bibliotecario');
 
 $idEjemplar = (isset($_GET['id']) && ctype_digit($_GET['id'])) ? (int)$_GET['id'] : 0;

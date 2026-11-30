@@ -2,21 +2,21 @@
 session_start();
 
 // Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'BIBLIOTECARIO') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
 
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+if (!isset($conexion)) {
     http_response_code(500);
     exit('Error de conexión con la base de datos.');
 }
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
+$nombre = (string)($_SESSION['admin_nombre'] ?? 'Usuario');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
 $idUsuario = isset($_GET['id']) && ctype_digit((string)$_GET['id']) ? (int)$_GET['id'] : 0;
@@ -33,10 +33,7 @@ $errores = [];
 
 // 1. Si es edición y no viene de POST, consultar datos actuales del lector
 if ($esEdicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    $sqlConsulta = "SELECT MATRICULA_USUARIO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, ESTADO
-                    FROM USUARIO
-                    WHERE ID_USUARIO = ?
-                    LIMIT 1";
+    $sqlConsulta = "SELECT MATRICULA_USUARIO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, ESTADO FROM USUARIO WHERE ID_USUARIO = ? LIMIT 1";
     $stmtConsulta = mysqli_prepare($conexion, $sqlConsulta);
     if ($stmtConsulta) {
         mysqli_stmt_bind_param($stmtConsulta, "i", $idUsuario);
@@ -127,19 +124,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 3. Validar duplicados en matrícula o correo
     if (empty($errores)) {
         if ($esEdicion) {
-            $sqlDup = "SELECT ID_USUARIO
-                       FROM USUARIO
-                       WHERE (MATRICULA_USUARIO = ? OR CORREO = ?) AND ID_USUARIO <> ?
-                       LIMIT 1";
+            $sqlDup = "SELECT ID_USUARIO FROM USUARIO WHERE (MATRICULA_USUARIO = ? OR CORREO = ?) AND ID_USUARIO <> ? LIMIT 1";
             $stmtDup = mysqli_prepare($conexion, $sqlDup);
             if ($stmtDup) {
                 mysqli_stmt_bind_param($stmtDup, "ssi", $matricula, $correo, $idUsuario);
             }
         } else {
-            $sqlDup = "SELECT ID_USUARIO
-                       FROM USUARIO
-                       WHERE MATRICULA_USUARIO = ? OR CORREO = ?
-                       LIMIT 1";
+            $sqlDup = "SELECT ID_USUARIO FROM USUARIO WHERE MATRICULA_USUARIO = ? OR CORREO = ? LIMIT 1";
             $stmtDup = mysqli_prepare($conexion, $sqlDup);
             if ($stmtDup) {
                 mysqli_stmt_bind_param($stmtDup, "ss", $matricula, $correo);
@@ -167,25 +158,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($esEdicion) {
             if ($password !== '') {
                 $hash = password_hash($password, PASSWORD_DEFAULT);
-                $sqlGuardar = "UPDATE USUARIO
-                               SET MATRICULA_USUARIO = ?, NOMBRE = ?, APELLIDOP = ?, APELLIDOM = ?,
-                                   CORREO = ?, TELEFONO = ?, PASSWORD_HASH = ?, ESTADO = ?
-                               WHERE ID_USUARIO = ?";
+                $sqlGuardar = "UPDATE USUARIO SET MATRICULA_USUARIO = ?, NOMBRE = ?, APELLIDOP = ?, APELLIDOM = ?, CORREO = ?, TELEFONO = ?, PASSWORD_HASH = ?, ESTADO = ? WHERE ID_USUARIO = ?";
                 $stmtGuardar = mysqli_prepare($conexion, $sqlGuardar);
                 if ($stmtGuardar) {
-                    mysqli_stmt_bind_param(
-                        $stmtGuardar,
-                        "ssssssssi",
-                        $matricula,
-                        $nombreLector,
-                        $apellidoP,
-                        $apellidoMParam,
-                        $correo,
-                        $telefonoParam,
-                        $hash,
-                        $estado,
-                        $idUsuario
-                    );
+                    mysqli_stmt_bind_param($stmtGuardar,"ssssssssi",$matricula,$nombreLector,$apellidoP,$apellidoMParam,$correo,$telefonoParam,$hash,$estado,$idUsuario);
                 }
             } else {
                 $sqlGuardar = "UPDATE USUARIO
@@ -194,18 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                WHERE ID_USUARIO = ?";
                 $stmtGuardar = mysqli_prepare($conexion, $sqlGuardar);
                 if ($stmtGuardar) {
-                    mysqli_stmt_bind_param(
-                        $stmtGuardar,
-                        "sssssssi",
-                        $matricula,
-                        $nombreLector,
-                        $apellidoP,
-                        $apellidoMParam,
-                        $correo,
-                        $telefonoParam,
-                        $estado,
-                        $idUsuario
-                    );
+                    mysqli_stmt_bind_param($stmtGuardar, "sssssssi", $matricula, $nombreLector, $apellidoP, $apellidoMParam, $correo, $telefonoParam, $estado, $idUsuario);
                 }
             }
 
@@ -221,23 +186,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $sqlGuardar = "INSERT INTO USUARIO
-                               (MATRICULA_USUARIO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, PASSWORD_HASH, ESTADO)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            $sqlGuardar = "INSERT INTO USUARIO(MATRICULA_USUARIO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, PASSWORD_HASH, ESTADO) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
             $stmtGuardar = mysqli_prepare($conexion, $sqlGuardar);
             if ($stmtGuardar) {
-                mysqli_stmt_bind_param(
-                    $stmtGuardar,
-                    "ssssssss",
-                    $matricula,
-                    $nombreLector,
-                    $apellidoP,
-                    $apellidoMParam,
-                    $correo,
-                    $telefonoParam,
-                    $hash,
-                    $estado
-                );
+                mysqli_stmt_bind_param($stmtGuardar, "ssssssss", $matricula, $nombreLector, $apellidoP, $apellidoMParam, $correo, $telefonoParam, $hash, $estado);
                 if (mysqli_stmt_execute($stmtGuardar)) {
                     mysqli_stmt_close($stmtGuardar);
                     header('Location: lectores.php?mensaje=registrado');
