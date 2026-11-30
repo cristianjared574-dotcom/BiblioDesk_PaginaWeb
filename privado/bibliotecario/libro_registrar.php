@@ -16,8 +16,17 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
+function esIsbnFormatoValido(string $isbn): bool
+{
+    return (bool)preg_match('/^(?:978|979)(?:-\d+){1,4}$/', trim($isbn))
+        && strlen(preg_replace('/\D+/', '', $isbn)) === 13;
+}
+
 $nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
+
+$anioMin = 1450;
+$anioMax = (int)date('Y');
 
 $idLibro = isset($_GET['id']) && ctype_digit((string)$_GET['id']) ? (int)$_GET['id'] : 0;
 $esEdicion = ($idLibro > 0);
@@ -147,11 +156,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($datos['ID_EDITORIAL'] === '' || !ctype_digit($datos['ID_EDITORIAL'])) {
         $errores[] = 'Debes seleccionar una Editorial.';
     }
+    if ($datos['ISBN'] === '') {
+        $errores[] = 'El campo ISBN es obligatorio.';
+    } elseif (!esIsbnFormatoValido($datos['ISBN'])) {
+        $errores[] = 'Ingresa un ISBN-13 válido de 13 dígitos (empezando por 978 o 979).';
+    }
     if (!in_array($datos['ESTADO'], ['ACTIVO', 'INACTIVO'], true)) {
         $errores[] = 'Debes seleccionar un Estado válido.';
     }
-    if ($datos['ANIO_PUBLICACION'] !== '' && (!ctype_digit($datos['ANIO_PUBLICACION']) || (int)$datos['ANIO_PUBLICACION'] < 1000 || (int)$datos['ANIO_PUBLICACION'] > 2100)) {
-        $errores[] = 'Ingresa un año de publicación válido.';
+    if ($datos['ANIO_PUBLICACION'] !== '' && (!ctype_digit($datos['ANIO_PUBLICACION']) || (int)$datos['ANIO_PUBLICACION'] < $anioMin || (int)$datos['ANIO_PUBLICACION'] > $anioMax)) {
+        $errores[] = "Ingresa un año de publicación válido entre {$anioMin} y {$anioMax}.";
     }
     if ($datos['NUM_PAGINAS'] !== '' && (!ctype_digit($datos['NUM_PAGINAS']) || (int)$datos['NUM_PAGINAS'] <= 0)) {
         $errores[] = 'Ingresa un número de páginas válido.';
@@ -190,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $destinoFisico = $carpetaPortadas . '/' . $nombreArchivo;
 
                 if (move_uploaded_file($_FILES['portada']['tmp_name'], $destinoFisico)) {
-                    $rutaNuevaPortada = 'uploads/portadas/' . $nombreArchivo;
+                    $rutaNuevaPortada = 'uploads/galeria/' . $nombreArchivo;
                     $datos['PORTADA'] = $rutaNuevaPortada;
                 } else {
                     $errores[] = 'No se pudo guardar la imagen en la carpeta de portadas.';
@@ -431,7 +445,7 @@ $enlacesMenu = [
                         <div class="col-12 col-md-6">
                             <label for="titulo" class="form-label small fw-bold">Título *</label>
                             <input type="text" name="titulo" id="titulo" class="form-control"
-                                   value="<?= htmlspecialchars($datos['TITULO'], ENT_QUOTES, 'UTF-8') ?>" required>
+                                value="<?= htmlspecialchars($datos['TITULO'], ENT_QUOTES, 'UTF-8') ?>" required>
                         </div>
 
                         <div class="col-12 col-md-6">
@@ -474,29 +488,35 @@ $enlacesMenu = [
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label for="isbn" class="form-label small fw-bold">ISBN</label>
-                            <input type="text" name="isbn" id="isbn" class="form-control"
-                                   value="<?= htmlspecialchars($datos['ISBN'], ENT_QUOTES, 'UTF-8') ?>">
+                            <label for="isbn" class="form-label small fw-bold">ISBN *</label>
+                            <input type="text" name="isbn" id="isbn" class="form-control" required
+                                maxlength="17"
+                                inputmode="numeric"
+                                pattern="^(?:978|979)(?:-\d+){1,4}$"
+                                title="Introduce un ISBN-13 válido de 13 dígitos (empezando por 978 o 979); los guiones se colocan automáticamente"
+                                placeholder="978-6-0700-0000-0"
+                                value="<?= htmlspecialchars($datos['ISBN'], ENT_QUOTES, 'UTF-8') ?>">
                         </div>
 
                         <div class="col-12 col-md-6">
                             <label for="anio_publicacion" class="form-label small fw-bold">Año de publicación</label>
                             <input type="number" name="anio_publicacion" id="anio_publicacion" class="form-control"
-                                   min="1000" max="2100"
-                                   value="<?= htmlspecialchars($datos['ANIO_PUBLICACION'], ENT_QUOTES, 'UTF-8') ?>">
+                                min="<?= $anioMin ?>" max="<?= $anioMax ?>" step="1"
+                                placeholder="<?= $anioMax ?>"
+                                value="<?= htmlspecialchars($datos['ANIO_PUBLICACION'], ENT_QUOTES, 'UTF-8') ?>">
                         </div>
 
                         <div class="col-12 col-md-6">
                             <label for="edicion" class="form-label small fw-bold">Edición</label>
                             <input type="text" name="edicion" id="edicion" class="form-control"
-                                   value="<?= htmlspecialchars($datos['EDICION'], ENT_QUOTES, 'UTF-8') ?>">
+                                value="<?= htmlspecialchars($datos['EDICION'], ENT_QUOTES, 'UTF-8') ?>">
                         </div>
 
                         <div class="col-12 col-md-6">
                             <label for="num_paginas" class="form-label small fw-bold">Número de páginas</label>
                             <input type="number" name="num_paginas" id="num_paginas" class="form-control"
-                                   min="1"
-                                   value="<?= htmlspecialchars($datos['NUM_PAGINAS'], ENT_QUOTES, 'UTF-8') ?>">
+                                min="1"
+                                value="<?= htmlspecialchars($datos['NUM_PAGINAS'], ENT_QUOTES, 'UTF-8') ?>">
                         </div>
 
                         <div class="col-12 col-md-6">
@@ -518,7 +538,7 @@ $enlacesMenu = [
                         <div class="col-12">
                             <label for="descripcion" class="form-label small fw-bold">Descripción</label>
                             <textarea name="descripcion" id="descripcion" class="form-control" placeholder="Escribe aquí"
-                                      rows="3"><?= htmlspecialchars($datos['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                                    rows="3"><?= htmlspecialchars($datos['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                     </div>
 
@@ -533,5 +553,35 @@ $enlacesMenu = [
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const isbnInput = document.getElementById('isbn');
+    if (!isbnInput) return;
+
+    function formatearIsbn13(valor) {
+        const digitos = valor.replace(/\D+/g, '').slice(0, 13);
+        const partes = [];
+
+        if (digitos.length > 0) partes.push(digitos.slice(0, 3));
+        if (digitos.length > 3) partes.push(digitos.slice(3, 4));
+        if (digitos.length > 4) partes.push(digitos.slice(4, 8));
+        if (digitos.length > 8) partes.push(digitos.slice(8, 12));
+        if (digitos.length > 12) partes.push(digitos.slice(12, 13));
+
+        return partes.join('-');
+    }
+
+    isbnInput.addEventListener('input', function () {
+        const formateado = formatearIsbn13(isbnInput.value);
+        if (isbnInput.value !== formateado) {
+            isbnInput.value = formateado;
+        }
+    });
+
+    if (isbnInput.value.trim() !== '') {
+        isbnInput.value = formatearIsbn13(isbnInput.value);
+    }
+});
+</script>
 </body>
 </html>

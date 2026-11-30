@@ -294,7 +294,7 @@ $enlacesMenu = [
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1 mb-1">
                 <h1 class="mb-0 titulo-serif">Gestión de libros</h1>
-                <a href="libro_registrar.php" class="btn btn-guinda px-3 py-2">+ Registrar</a>
+                <a href="libro_registrar.php" class="btn btn-guinda px-3 py-2">Registrar nuevo libro</a>
             </div>
             <p class="text-muted mb-4">Consulta y organiza los registros de la biblioteca.</p>
 
