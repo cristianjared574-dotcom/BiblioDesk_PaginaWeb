@@ -2,14 +2,14 @@
 session_start();
 
 // Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'BIBLIOTECARIO') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
 
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+if (!isset($conexion)) {
     http_response_code(500);
     exit('Error de conexión con la base de datos.');
 }
@@ -22,7 +22,7 @@ function esIsbnFormatoValido(string $isbn): bool
         && strlen(preg_replace('/\D+/', '', $isbn)) === 13;
 }
 
-$nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
+$nombre = (string)($_SESSION['admin_nombre'] ?? 'Usuario');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
 $anioMin = 1450;
@@ -227,28 +227,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $okOperacion = false;
 
         if ($esEdicion) {
-            $sqlUpdate = "UPDATE LIBRO
-                          SET TITULO = ?, ID_CATEGORIA = ?, ID_EDITORIAL = ?, ISBN = ?,
-                              ANIO_PUBLICACION = ?, EDICION = ?, NUM_PAGINAS = ?,
-                              PORTADA = ?, ESTADO = ?, DESCRIPCION = ?
-                          WHERE ID_LIBRO = ?";
+            $sqlUpdate = "UPDATE LIBRO SET TITULO = ?, ID_CATEGORIA = ?, ID_EDITORIAL = ?, ISBN = ?, ANIO_PUBLICACION = ?, EDICION = ?, NUM_PAGINAS = ?, PORTADA = ?, ESTADO = ?, DESCRIPCION = ? WHERE ID_LIBRO = ?";
             $stmtUpd = mysqli_prepare($conexion, $sqlUpdate);
             if ($stmtUpd) {
-                mysqli_stmt_bind_param(
-                    $stmtUpd,
-                    "siisisisssi",
-                    $datos['TITULO'],
-                    $idCat,
-                    $idEd,
-                    $isbnVal,
-                    $anioVal,
-                    $edicionVal,
-                    $paginasVal,
-                    $portadaVal,
-                    $datos['ESTADO'],
-                    $descVal,
-                    $idLibro
-                );
+                mysqli_stmt_bind_param($stmtUpd, "siisisisssi", $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal, $idLibro);
                 if (mysqli_stmt_execute($stmtUpd)) {
                     $okOperacion = true;
                 } else {
@@ -284,21 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
             $stmtIns = mysqli_prepare($conexion, $sqlInsert);
             if ($stmtIns) {
-                mysqli_stmt_bind_param(
-                    $stmtIns,
-                    "ssiisisisss",
-                    $claveGenerada,
-                    $datos['TITULO'],
-                    $idCat,
-                    $idEd,
-                    $isbnVal,
-                    $anioVal,
-                    $edicionVal,
-                    $paginasVal,
-                    $portadaVal,
-                    $datos['ESTADO'],
-                    $descVal
-                );
+                mysqli_stmt_bind_param($stmtIns, "ssiisisisss", $claveGenerada, $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal);
                 if (mysqli_stmt_execute($stmtIns)) {
                     $idLibro = (int)mysqli_insert_id($conexion);
                     $okOperacion = ($idLibro > 0);

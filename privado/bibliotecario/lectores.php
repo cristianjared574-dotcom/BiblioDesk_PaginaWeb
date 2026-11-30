@@ -2,21 +2,21 @@
 session_start();
 
 // Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'BIBLIOTECARIO') {
+if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
 
 require_once __DIR__ . '/../../config/conexion.php';
 
-if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+if (!isset($conexion)) {
     http_response_code(500);
     exit('Error de conexión con la base de datos.');
 }
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombre = (string)($_SESSION['admin_nombre'] ?? 'Alex');
+$nombre = (string)($_SESSION['admin_nombre'] ?? 'Usuario');
 $rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
 $buscar = trim((string)($_GET['buscar'] ?? ''));
@@ -31,18 +31,7 @@ $mensajes = [
 ];
 $alerta = $mensajes[$_GET['mensaje'] ?? ''] ?? null;
 
-$sql = "SELECT
-            ID_USUARIO,
-            MATRICULA_USUARIO,
-            NOMBRE,
-            APELLIDOP,
-            APELLIDOM,
-            CORREO,
-            TELEFONO,
-            ESTADO
-        FROM USUARIO
-        WHERE 1=1";
-
+$sql = "SELECT ID_USUARIO, MATRICULA_USUARIO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, ESTADO FROM USUARIO WHERE 1=1";
 $tipos = '';
 $params = [];
 
