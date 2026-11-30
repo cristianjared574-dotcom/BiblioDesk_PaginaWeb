@@ -124,7 +124,7 @@ $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="index.php#catalogo">Catálogo</a>
+                        <a class="nav-link" href="catalogo.php">Catálogo</a>
                     </li>
 
                     <li class="nav-item">

@@ -60,7 +60,7 @@ if (!isset($titulo, $secciones)) {
                     <ul class="navbar-nav align-items-lg-center gap-lg-2 my-2 my-lg-0">
                         <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
                         <?php require __DIR__ . '/menu_quienes_somos.php'; ?>
-                        <li class="nav-item"><a class="nav-link" href="index.php#catalogo">Catálogo</a></li>
+                        <li class="nav-item"><a class="nav-link" href="catalogo.php">Catálogo</a></li>
                         <li class="nav-item"><a class="nav-link" href="noticias.php">Noticias</a></li>
                         <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                             <a href="../privado/login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>

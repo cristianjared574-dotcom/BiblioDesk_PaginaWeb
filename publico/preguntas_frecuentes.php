@@ -196,7 +196,7 @@ $categoriasFaq = [
                             <li><a class="dropdown-item" href="objetivos.php">Objetivos</a></li>
                         </ul>
                     </li>
-                    <li class="nav-item"><a class="nav-link" href="index.php#catalogo">Catálogo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="catalogo.php">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="noticias.php">Noticias</a></li>
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         <a href="../privado/login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>
