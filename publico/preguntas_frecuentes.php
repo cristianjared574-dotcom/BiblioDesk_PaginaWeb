@@ -129,6 +129,45 @@ $categoriasFaq = [
             box-shadow: 0 2px 6px rgba(44, 36, 30, 0.14);
         }
         .dropdown-menu-bd .dropdown-item:hover, .dropdown-menu-bd .dropdown-item:focus { background-color: #e7d8b5; color: #2c241e; }
+
+        /* Botones de secciones / apartados */
+        .btn-apartado-faq {
+            background-color: #f3ead3;
+            color: #2c241e;
+            border: 1px solid #e2d5b8;
+            border-radius: 8px;
+            padding: 0.55rem 1rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+        .btn-apartado-faq:hover,
+        .btn-apartado-faq:focus {
+            background-color: #e7d8b5;
+            color: #2c241e;
+        }
+        .btn-apartado-faq.active {
+            background-color: #691b14;
+            color: #ffffff;
+            border-color: #691b14;
+        }
+        .btn-apartado-faq.active:hover,
+        .btn-apartado-faq.active:focus {
+            background-color: #51130e;
+            color: #ffffff;
+            border-color: #51130e;
+        }
+
+        /* Acordeón sin azul por defecto de Bootstrap */
+        .accordion-button:not(.collapsed) {
+            background-color: #f3ead3 !important;
+            color: #241911 !important;
+            box-shadow: inset 0 -1px 0 #e5dcc8;
+        }
+        .accordion-button:focus {
+            box-shadow: none;
+            border-color: #d7b26d;
+        }
+
         .footer-bd a { color: #e8dccb; text-decoration: none; }
         .footer-bd a:hover { color: #ffffff; text-decoration: underline; }
     </style>
@@ -171,48 +210,71 @@ $categoriasFaq = [
         <div class="mb-4">
             <small class="text-uppercase fw-bold" style="color: #a67c37; letter-spacing: 1px;">Centro de ayuda</small>
             <h1 class="fw-bold mt-1 mb-1">Preguntas frecuentes</h1>
-            <p class="text-muted mb-0">Resuelve tus dudas sobre horarios, credencial, préstamos, servicios y normas de la biblioteca.</p>
+            <p class="text-muted mb-0">Selecciona un apartado para consultar las preguntas correspondientes.</p>
         </div>
 
-        <?php foreach ($categoriasFaq as $catIdx => $bloque): ?>
-            <section class="mb-4">
-                <h2 class="h5 fw-bold mb-3" style="color: #3b2316;">
+        <!-- Botones para cambiar entre apartados -->
+        <div class="d-flex flex-wrap gap-2 mb-4" id="botonesApartadosFaq">
+            <?php foreach ($categoriasFaq as $catIdx => $bloque): ?>
+                <?php
+                $panelId = 'panel-faq-' . $catIdx;
+                $esPrimero = ($catIdx === 0);
+                ?>
+                <button type="button"
+                        class="btn btn-apartado-faq <?= $esPrimero ? 'active' : '' ?>"
+                        data-target="#<?= $panelId ?>"
+                        aria-expanded="<?= $esPrimero ? 'true' : 'false' ?>">
                     <?= htmlspecialchars($bloque['categoria']) ?>
-                </h2>
+                </button>
+            <?php endforeach; ?>
+        </div>
 
-                <?php $acordeonId = 'acordeonCat' . $catIdx; ?>
-                <div class="accordion shadow-sm" id="<?= $acordeonId ?>">
-                    <?php foreach ($bloque['preguntas'] as $pIdx => $item): ?>
-                        <?php
-                        $headingId = 'heading_' . $catIdx . '_' . $pIdx;
-                        $collapseId = 'collapse_' . $catIdx . '_' . $pIdx;
-                        $abiertoInicial = ($catIdx === 0 && $pIdx === 0);
-                        ?>
-                        <div class="accordion-item" style="background-color: #ffffff; border-color: #ebe4d5;">
-                            <h3 class="accordion-header" id="<?= $headingId ?>">
-                                <button class="accordion-button <?= $abiertoInicial ? '' : 'collapsed' ?> fw-semibold small"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#<?= $collapseId ?>"
-                                        aria-expanded="<?= $abiertoInicial ? 'true' : 'false' ?>"
-                                        aria-controls="<?= $collapseId ?>"
-                                        style="background-color: #fefdf9; color: #2c241e;">
-                                    <?= htmlspecialchars($item['pregunta']) ?>
-                                </button>
-                            </h3>
-                            <div id="<?= $collapseId ?>"
-                                 class="accordion-collapse collapse <?= $abiertoInicial ? 'show' : '' ?>"
-                                 aria-labelledby="<?= $headingId ?>"
-                                 data-bs-parent="#<?= $acordeonId ?>">
-                                <div class="accordion-body text-muted small" style="line-height: 1.65;">
-                                    <?= htmlspecialchars($item['respuesta']) ?>
+        <!-- Contenido de cada apartado -->
+        <div id="contenidoApartadosFaq">
+            <?php foreach ($categoriasFaq as $catIdx => $bloque): ?>
+                <?php
+                $panelId = 'panel-faq-' . $catIdx;
+                $acordeonId = 'acordeonCat' . $catIdx;
+                $esPrimero = ($catIdx === 0);
+                ?>
+                <section id="<?= $panelId ?>" class="apartado-faq-panel <?= $esPrimero ? '' : 'd-none' ?>">
+                    <h2 class="h5 fw-bold mb-3" style="color: #3b2316;">
+                        <?= htmlspecialchars($bloque['categoria']) ?>
+                    </h2>
+
+                    <div class="accordion shadow-sm" id="<?= $acordeonId ?>">
+                        <?php foreach ($bloque['preguntas'] as $pIdx => $item): ?>
+                            <?php
+                            $headingId = 'heading_' . $catIdx . '_' . $pIdx;
+                            $collapseId = 'collapse_' . $catIdx . '_' . $pIdx;
+                            $abiertoInicial = ($pIdx === 0);
+                            ?>
+                            <div class="accordion-item" style="background-color: #ffffff; border-color: #ebe4d5;">
+                                <h3 class="accordion-header" id="<?= $headingId ?>">
+                                    <button class="accordion-button <?= $abiertoInicial ? '' : 'collapsed' ?> fw-semibold small"
+                                            type="button"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#<?= $collapseId ?>"
+                                            aria-expanded="<?= $abiertoInicial ? 'true' : 'false' ?>"
+                                            aria-controls="<?= $collapseId ?>"
+                                            style="background-color: #fefdf9; color: #2c241e;">
+                                        <?= htmlspecialchars($item['pregunta']) ?>
+                                    </button>
+                                </h3>
+                                <div id="<?= $collapseId ?>"
+                                     class="accordion-collapse collapse <?= $abiertoInicial ? 'show' : '' ?>"
+                                     aria-labelledby="<?= $headingId ?>"
+                                     data-bs-parent="#<?= $acordeonId ?>">
+                                    <div class="accordion-body text-muted small" style="line-height: 1.65;">
+                                        <?= htmlspecialchars($item['respuesta']) ?>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </section>
-        <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endforeach; ?>
+        </div>
     </main>
 
     <!-- Pie de página -->
@@ -247,5 +309,32 @@ $categoriasFaq = [
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const botones = document.querySelectorAll('.btn-apartado-faq');
+        const paneles = document.querySelectorAll('.apartado-faq-panel');
+
+        botones.forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                const selectorDestino = boton.getAttribute('data-target');
+                const panelDestino = document.querySelector(selectorDestino);
+                if (!panelDestino) return;
+
+                botones.forEach(function (btn) {
+                    btn.classList.remove('active');
+                    btn.setAttribute('aria-expanded', 'false');
+                });
+
+                paneles.forEach(function (panel) {
+                    panel.classList.add('d-none');
+                });
+
+                boton.classList.add('active');
+                boton.setAttribute('aria-expanded', 'true');
+                panelDestino.classList.remove('d-none');
+            });
+        });
+    });
+    </script>
 </body>
 </html>
