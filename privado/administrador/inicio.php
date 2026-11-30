@@ -34,7 +34,6 @@ $prestamosEnCurso = bd_contar_filas(
     $conexion,
     "SELECT COUNT(*) AS total FROM PRESTAMO WHERE FECHA_DEVOLUCION_REAL IS NULL"
 );
-
 $solicitudesAbiertas = bd_contar_filas(
     $conexion,
     "SELECT COUNT(*) AS total FROM SOLICITUD_PRESTAMO WHERE ESTADO = 'PENDIENTE'"
@@ -63,18 +62,24 @@ $prestamosAtrasados = bd_contar_filas(
         }
         .layout-panel {
             display: flex;
+            align-items: flex-start;
             width: 100%;
             min-height: 100vh;
         }
         .sidebar-bd {
+            position: sticky;
+            top: 0;
             width: 240px;
             min-width: 240px;
+            height: 100vh;
+            flex-shrink: 0;
             background-color: #3b2316;
             color: #f5efe6;
             padding: 1.5rem 1rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            overflow-y: auto;
         }
         .sidebar-label {
             font-size: 0.72rem;
@@ -105,8 +110,12 @@ $prestamosAtrasados = bd_contar_filas(
             flex: 1;
             display: flex;
             flex-direction: column;
+            min-width: 0;
         }
         .topbar-bd {
+            position: sticky;
+            top: 0;
+            z-index: 10;
             background-color: #f3e8cf;
             padding: 0.75rem 2rem;
             display: flex;
@@ -196,6 +205,15 @@ $prestamosAtrasados = bd_contar_filas(
             text-align: center;
             text-decoration: none;
             display: block;
+        }
+        @media (max-width: 767.98px) {
+            .layout-panel { flex-direction: column; }
+            .sidebar-bd {
+                position: static;
+                width: 100%;
+                min-width: 100%;
+                height: auto;
+            }
         }
     </style>
 </head>

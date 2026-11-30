@@ -24,10 +24,10 @@ $matrizPermisos = [];
 $mensajeErrorBd = '';
 
 /*
- * Consulta a la base de datos para extraer acciones y permisos por rol.
- * Ajusta los nombres de tabla/columna si en tu esquema se llaman distinto:
- * - Tabla ACCION / PERMISO con ID_PERMISO, ACCION (o NOMBRE_ACCION)
- * - Tabla ROL_PERMISO relacionando ID_PERMISO, ROL (o NOMBRE_ROL) y VALOR ('Sí', 'No', 'Supervisión', etc.)
+- Consulta a la base de datos para extraer acciones y permisos por rol.
+- Ajusta los nombres de tabla/columna si en tu esquema se llaman distinto:
+- - Tabla ACCION / PERMISO con ID_PERMISO, ACCION (o NOMBRE_ACCION)
+- - Tabla ROL_PERMISO relacionando ID_PERMISO, ROL (o NOMBRE_ROL) y VALOR ('Sí', 'No', 'Supervisión', etc.)
  */
 $sql = "SELECT
             p.ID_PERMISO,
@@ -77,48 +77,41 @@ try {
         }
         .layout-panel {
             display: flex;
+            align-items: flex-start;
             width: 100%;
             min-height: 100vh;
         }
 
-        /* Barra lateral izquierda */
+        /* Barra lateral izquierda (fija y unificada) */
         .sidebar-bd {
-            width: 230px;
-            min-width: 230px;
+            position: sticky;
+            top: 0;
+            width: 240px;
+            min-width: 240px;
+            height: 100vh;
+            flex-shrink: 0;
             background-color: #3b2316;
             color: #f5efe6;
             padding: 1.5rem 1rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-        }
-        .brand-title {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.35rem;
-            line-height: 1.15;
-            color: #ffffff;
-        }
-        .brand-sub {
-            font-size: 0.62rem;
-            letter-spacing: 0.08em;
-            color: #d8b467;
-            text-transform: uppercase;
+            overflow-y: auto;
         }
         .sidebar-label {
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             letter-spacing: 0.08em;
             color: #d8b467;
-            margin: 1.1rem 0.75rem 0.45rem;
+            margin: 1rem 0.75rem 0.5rem;
             text-transform: uppercase;
-            font-weight: 600;
         }
         .sidebar-link {
             display: block;
-            padding: 0.58rem 0.85rem;
+            padding: 0.6rem 0.85rem;
             border-radius: 6px;
-            color: #efe6d8;
+            color: #f5efe6;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             margin-bottom: 0.2rem;
         }
         .sidebar-link:hover {
@@ -135,13 +128,16 @@ try {
             color: #2c241e;
             border: none;
             width: 100%;
-            padding: 0.55rem 0.85rem;
+            padding: 0.6rem;
             border-radius: 6px;
-            font-size: 0.88rem;
             font-weight: 500;
             text-align: center;
             text-decoration: none;
             display: block;
+        }
+        .btn-logout:hover {
+            background-color: #e3d4b0;
+            color: #2c241e;
         }
 
         /* Área principal */
@@ -152,6 +148,9 @@ try {
             min-width: 0;
         }
         .topbar-bd {
+            position: sticky;
+            top: 0;
+            z-index: 10;
             background-color: #f3e8cf;
             padding: 0.7rem 2.25rem;
             display: flex;
@@ -247,8 +246,10 @@ try {
                 flex-direction: column;
             }
             .sidebar-bd {
+                position: static;
                 width: 100%;
                 min-width: 100%;
+                height: auto;
             }
             .content-bd {
                 padding: 1.5rem 1rem;
@@ -264,21 +265,21 @@ try {
     <aside class="sidebar-bd">
         <div>
             <div class="px-2 mb-2">
-                <div class="brand-title">BiblioDesk</div>
-                <div class="brand-sub">Un espacio para descubrir</div>
+                <div style="font-family: Georgia, serif; font-size: 1.35rem;">BiblioDesk</div>
+                <div style="font-size: 0.65rem; letter-spacing: 0.08em; color: #d8b467;">UN ESPACIO PARA DESCUBRIR</div>
             </div>
             <div class="sidebar-label">Administrador</div>
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
                 <a href="roles_permisos.php" class="sidebar-link <?= $paginaActual === 'roles_permisos' ? 'active' : '' ?>">Roles y permisos</a>
-                <a href="categorias.php" class="sidebar-link">Gestión de categorías</a>
-                <a href="catalogo_supervision.php" class="sidebar-link">Catálogo · supervisión</a>
-                <a href="ejemplares_supervision.php" class="sidebar-link">Ejemplares · supervisión</a>
-                <a href="reportes.php" class="sidebar-link">Reportes</a>
-                <a href="politicas_contenido.php" class="sidebar-link">Políticas y contenido</a>
-                <a href="mensajes_contacto.php" class="sidebar-link">Mensajes de contacto</a>
-                <a href="mi_perfil.php" class="sidebar-link">Mi perfil</a>
+                <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
+                <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
+                <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
+                <a href="reportes.php" class="sidebar-link <?= $paginaActual === 'reportes' ? 'active' : '' ?>">Reportes</a>
+                <a href="politicas_contenido.php" class="sidebar-link <?= $paginaActual === 'politicas_contenido' ? 'active' : '' ?>">Políticas y contenido</a>
+                <a href="mensajes_contacto.php" class="sidebar-link <?= $paginaActual === 'mensajes_contacto' ? 'active' : '' ?>">Mensajes de contacto</a>
+                <a href="mi_perfil.php" class="sidebar-link <?= $paginaActual === 'mi_perfil' ? 'active' : '' ?>">Mi perfil</a>
             </nav>
         </div>
         <div class="mt-4">
