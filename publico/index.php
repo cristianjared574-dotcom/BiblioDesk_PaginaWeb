@@ -2,7 +2,6 @@
 require __DIR__ . '/_datos_inicio.php';
 
 $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : ($verCatalogo ? 'Catálogo' : 'Inicio');
-$enlaceCatalogo = 'index.php?catalogo=1#catalogo';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -157,7 +156,7 @@ $enlaceCatalogo = 'index.php?catalogo=1#catalogo';
 
     <main class="container-fluid px-3 contenido-bd flex-grow-1">
     <?php if ($verLibro): ?>
-        <a href="<?= inicio_e($enlaceCatalogo) ?>" class="enlace-volver d-inline-block mb-4">Volver al catálogo</a>
+        <a href="index.php#catalogo" class="enlace-volver d-inline-block mb-4">Volver al catálogo</a>
         <?php if ($libroDetalle): ?>
             <article class="detalle-bd row g-4 mx-0 align-items-center">
                 <div class="col-md-4">
