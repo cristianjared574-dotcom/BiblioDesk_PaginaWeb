@@ -49,16 +49,16 @@ $derechosUsuario = [
     <title>BiblioDesk - Servicios de la biblioteca</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        body { background-color: #fcfaf5; color: #2c241e; }
-        .navbar-bd, .footer-bd { background-color: #3b2316; color: #f5efe6; }
+        body { 
+            background-color: #fcfaf5; 
+            color: #2c241e; 
+        }
+        .navbar-bd, .footer-bd { 
+            background-color: #3b2316; 
+            color: #f5efe6;
+        }
         .navbar-bd .nav-link { color: #f5efe6; font-size: 0.92rem; padding: 0.4rem 0.75rem; }
         .navbar-bd .nav-link:hover, .navbar-bd .nav-link:focus, .navbar-bd .nav-link.active { color: #f3ead3; }
-        .dropdown-menu-bd { background-color: transparent; border: none; box-shadow: none; padding: 0.5rem 0 0 0; min-width: 195px; }
-        .dropdown-menu-bd .dropdown-item {
-            background-color: #f3ead3; color: #2c241e; border-radius: 6px;
-            padding: 0.55rem 1rem; margin-bottom: 0.45rem; font-size: 0.9rem; font-weight: 500;
-            box-shadow: 0 2px 6px rgba(44, 36, 30, 0.14);
-        }
         .dropdown-menu-bd .dropdown-item:hover, .dropdown-menu-bd .dropdown-item:focus { background-color: #e7d8b5; color: #2c241e; }
         .tarjeta-servicio {
             background-color: #ffffff; border: 1px solid #ebe4d5; border-radius: 10px;
@@ -78,11 +78,7 @@ $derechosUsuario = [
     <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
             <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
-            <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
-                    aria-expanded="false" aria-label="Alternar navegación">
-                <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
-            </button>
+        
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">
                 <ul class="navbar-nav align-items-lg-center gap-lg-2 my-2 my-lg-0">
                     <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
