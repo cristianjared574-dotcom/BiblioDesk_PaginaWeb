@@ -159,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <li><a class="dropdown-item" href="../publico/objetivos.php">Objetivos</a></li>
                         </ul>
                     </li>
-                    <li class="nav-item"><a class="nav-link" href="../publico/index.php#catalogo">Catálogo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="../publico/catalogo.php">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="../publico/noticias.php">Noticias</a></li>
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         <a href="login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>
