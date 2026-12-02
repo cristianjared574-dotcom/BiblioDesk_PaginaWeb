@@ -1,49 +1,74 @@
 <?php
+session_start();
+
 require_once __DIR__ . '/../config/conexion.php';
 
-$serviciosPrincipales = [
-    [
-        'categoria' => 'Catalogo y prestamo',
-        'titulo' => 'Consulta del acervo y catálogo en línea',
-        'descripcion' => 'Explora los libros disponibles por título, autor o categoría, revisa sus fichas técnicas y verifica cuántos ejemplares hay disponibles antes de acudir.'
-    ],
-    [
-        'categoria' => 'Catalogo y prestamo',
-        'titulo' => 'Acceso público y préstamo de materiales',
-        'descripcion' => 'Consulta libros en sala o solicita el préstamo a domicilio de ejemplares físicos conforme a los requisitos y plazos establecidos por la biblioteca.'
-    ],
-    [
-        'categoria' => 'Orientacion y acervo',
-        'titulo' => 'Servicios de referencia y orientación',
-        'descripcion' => 'Recibe apoyo del personal bibliotecario para localizar materiales, realizar búsquedas temáticas y resolver dudas sobre el uso del acervo.'
-    ],
-    [
-        'categoria' => 'Orientacion y acervo',
-        'titulo' => 'Formación, talleres y actividades culturales',
-        'descripcion' => 'Participa en círculos de lectura, exposiciones, talleres de alfabetización informacional y actividades de difusión comunitaria.'
-    ],
-    [
-        'categoria' => 'Catalogo y prestamo',
-        'titulo' => 'Catalogación y gestión de colecciones',
-        'descripcion' => 'Organización, clasificación y actualización constante de metadatos y bases de datos para mantener un catálogo ordenado y accesible.'
-    ],
-    [
-        'categoria' => 'Orientacion y acervo',
-        'titulo' => 'Preservación y conservación preventiva',
-        'descripcion' => 'Cuidado, resguardo y mantenimiento preventivo de los libros, documentos y fondos bibliográficos para garantizar su conservación.'
-    ]
-];
+if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+    http_response_code(500);
+    exit('Error de conexión con la base de datos.');
+}
 
-$derechosUsuario = [
-    'Recibir información clara, veraz y suficiente sobre la disponibilidad, características y condiciones de préstamo de los materiales.',
-    'Acceder a un servicio público de calidad, con trato digno, respetuoso e igualitario, sin discriminación alguna.',
-    'Contar con la protección y confidencialidad de sus datos personales proporcionados al registrarse o utilizar los servicios.',
-    'Conocer de manera transparente las reglas de acceso, plazos de entrega, posibles sanciones o costos aplicables en servicios especiales.',
-    'Recibir asistencia, orientación bibliotecaria y soporte informativo adecuado para localizar materiales o usar la plataforma.',
-    'Contar con condiciones razonables de accesibilidad y adaptaciones dentro de las instalaciones para personas con discapacidad.',
-    'Recibir información clara sobre derechos de autor, licencias y usos permitidos respecto a la reproducción o consulta de obras.',
-    'Presentar dudas, sugerencias o reclamaciones a través de los canales de contacto y recibir seguimiento oportuno.'
-];
+mysqli_set_charset($conexion, 'utf8mb4');
+
+$filtroCat = trim((string)($_GET['cat'] ?? 'Todos'));
+
+$categoriasServicios = ['Todos'];
+$resCats = mysqli_query(
+    $conexion,
+    "SELECT DISTINCT CATEGORIA
+     FROM SERVICIO_BIBLIOTECA
+     WHERE ESTADO = 'ACTIVO'
+     ORDER BY ID_SERVICIO ASC"
+);
+if ($resCats) {
+    while ($filaCat = mysqli_fetch_assoc($resCats)) {
+        $cat = trim((string)($filaCat['CATEGORIA'] ?? ''));
+        if ($cat !== '' && !in_array($cat, $categoriasServicios, true)) {
+            $categoriasServicios[] = $cat;
+        }
+    }
+    mysqli_free_result($resCats);
+}
+
+if (!in_array($filtroCat, $categoriasServicios, true)) {
+    $filtroCat = 'Todos';
+}
+
+$servicios = [];
+if ($filtroCat === 'Todos') {
+    $stmtSrv = mysqli_prepare(
+        $conexion,
+        "SELECT ID_SERVICIO, CATEGORIA, TITULO, DESCRIPCION
+         FROM SERVICIO_BIBLIOTECA
+         WHERE ESTADO = 'ACTIVO'
+         ORDER BY ID_SERVICIO ASC"
+    );
+} else {
+    $stmtSrv = mysqli_prepare(
+        $conexion,
+        "SELECT ID_SERVICIO, CATEGORIA, TITULO, DESCRIPCION
+         FROM SERVICIO_BIBLIOTECA
+         WHERE ESTADO = 'ACTIVO' AND CATEGORIA = ?
+         ORDER BY ID_SERVICIO ASC"
+    );
+    if ($stmtSrv) {
+        mysqli_stmt_bind_param($stmtSrv, "s", $filtroCat);
+    }
+}
+
+if ($stmtSrv) {
+    mysqli_stmt_execute($stmtSrv);
+    $resSrv = mysqli_stmt_get_result($stmtSrv);
+    if ($resSrv) {
+        while ($filaSrv = mysqli_fetch_assoc($resSrv)) {
+            $servicios[] = $filaSrv;
+        }
+        mysqli_free_result($resSrv);
+    }
+    mysqli_stmt_close($stmtSrv);
+}
+
+$esCategoriaDerechos = (mb_strtolower($filtroCat, 'UTF-8') === 'derechos de los usuarios');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -53,7 +78,6 @@ $derechosUsuario = [
     <title>BiblioDesk - Servicios de la biblioteca</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        html { scroll-behavior: smooth; }
         body {
             background-color: #fcfaf5;
             color: #2c241e;
@@ -99,24 +123,21 @@ $derechosUsuario = [
             height: 100%;
             box-shadow: 0 2px 6px rgba(44, 36, 30, 0.04);
         }
-        .caja-derechos {
-            background-color: #fefdf9;
-            border: 1px solid #e9e2d2;
-            border-left: 5px solid #691b14;
-            border-radius: 12px;
-            padding: 2rem;
-            scroll-margin-top: 90px;
-        }
         .footer-bd a { color: #e8dccb; text-decoration: none; }
         .footer-bd a:hover { color: #ffffff; text-decoration: underline; }
     </style>
 </head>
 <body>
 
-    <!-- Encabezado -->
     <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
             <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
+
+            <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
+                    aria-expanded="false" aria-label="Alternar navegación">
+                <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
+            </button>
 
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">
                 <ul class="navbar-nav align-items-lg-center gap-lg-2 my-2 my-lg-0">
@@ -148,46 +169,50 @@ $derechosUsuario = [
             <p class="text-muted mb-0">Conoce lo que ofrece la Biblioteca Pública Regional Lic. Benito Pablo Juárez García.</p>
         </div>
 
-        <!-- Todos los botones juntos -->
-        <div class="d-flex flex-wrap gap-2 mb-4" id="filtrosServicios">
-            <button type="button" class="btn btn-filtro-bd active" data-filtro="todos">Todos</button>
-            <button type="button" class="btn btn-filtro-bd" data-filtro="Catalogo y prestamo">Catálogo y préstamo</button>
-            <button type="button" class="btn btn-filtro-bd" data-filtro="Orientacion y acervo">Orientación y acervo</button>
-            <a href="#derechos-usuarios" class="btn btn-filtro-bd">Derechos de los usuarios</a>
-        </div>
-
-        <div class="row g-4 mb-5" id="gridServicios">
-            <?php foreach ($serviciosPrincipales as $servicio): ?>
-                <div class="col-12 col-md-6 col-lg-4 servicio-item"
-                     data-categoria="<?= htmlspecialchars($servicio['categoria'], ENT_QUOTES, 'UTF-8') ?>">
-                    <div class="tarjeta-servicio">
-                        <h2 class="h5 fw-bold mb-2"><?= htmlspecialchars($servicio['titulo'], ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="text-muted small mb-0" style="line-height: 1.6;">
-                            <?= htmlspecialchars($servicio['descripcion'], ENT_QUOTES, 'UTF-8') ?>
-                        </p>
-                    </div>
-                </div>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <?php foreach ($categoriasServicios as $catItem): ?>
+                <a href="servicios.php?cat=<?= urlencode($catItem) ?>"
+                   class="btn btn-filtro-bd <?= $filtroCat === $catItem ? 'active' : '' ?>">
+                    <?= htmlspecialchars($catItem, ENT_QUOTES, 'UTF-8') ?>
+                </a>
             <?php endforeach; ?>
         </div>
 
-        <section id="derechos-usuarios" class="caja-derechos shadow-sm">
-            <h2 class="h4 fw-bold mb-1">Derechos de los usuarios y lectores</h2>
-            <p class="text-muted small mb-4">Compromisos de transparencia, accesibilidad y calidad en la atención bibliotecaria.</p>
-
-            <div class="row g-3">
-                <?php foreach ($derechosUsuario as $derecho): ?>
-                    <div class="col-12 col-md-6">
-                        <div class="d-flex align-items-start gap-2 small">
-                            <span class="fw-bold" style="color: #a67c37;">&bull;</span>
-                            <span><?= htmlspecialchars($derecho, ENT_QUOTES, 'UTF-8') ?></span>
+        <?php if (!empty($servicios)): ?>
+            <?php if ($esCategoriaDerechos): ?>
+                <div class="tarjeta-servicio">
+                    <h2 class="h5 fw-bold mb-3">Derechos de los usuarios</h2>
+                    <ul class="mb-0 ps-3 d-flex flex-column gap-2 small text-muted" style="line-height: 1.6;">
+                        <?php foreach ($servicios as $servicio): ?>
+                            <li>
+                                <?php $desc = trim((string)($servicio['DESCRIPCION'] ?? '')); ?>
+                                <?php $tit  = trim((string)($servicio['TITULO'] ?? '')); ?>
+                                <?= htmlspecialchars($desc !== '' ? $desc : $tit, ENT_QUOTES, 'UTF-8') ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php else: ?>
+                <div class="row g-4">
+                    <?php foreach ($servicios as $servicio): ?>
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="tarjeta-servicio">
+                                <h2 class="h5 fw-bold mb-2"><?= htmlspecialchars((string)$servicio['TITULO'], ENT_QUOTES, 'UTF-8') ?></h2>
+                                <p class="text-muted small mb-0" style="line-height: 1.6;">
+                                    <?= nl2br(htmlspecialchars((string)$servicio['DESCRIPCION'], ENT_QUOTES, 'UTF-8')) ?>
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        <?php else: ?>
+            <div class="tarjeta-servicio text-center text-muted small">
+                No hay servicios activos en esta categoría.
             </div>
-        </section>
+        <?php endif; ?>
     </main>
 
-    <!-- Pie de página -->
     <footer class="footer-bd py-5 mt-5">
         <div class="container">
             <div class="row g-4">
@@ -219,31 +244,5 @@ $derechosUsuario = [
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const botonesFiltro = document.querySelectorAll('#filtrosServicios button[data-filtro]');
-        const tarjetas = document.querySelectorAll('#gridServicios .servicio-item');
-
-        botonesFiltro.forEach(function (boton) {
-            boton.addEventListener('click', function () {
-                const filtro = boton.getAttribute('data-filtro');
-
-                botonesFiltro.forEach(function (btn) {
-                    btn.classList.remove('active');
-                });
-                boton.classList.add('active');
-
-                tarjetas.forEach(function (tarjeta) {
-                    const cat = tarjeta.getAttribute('data-categoria');
-                    if (filtro === 'todos' || cat === filtro) {
-                        tarjeta.classList.remove('d-none');
-                    } else {
-                        tarjeta.classList.add('d-none');
-                    }
-                });
-            });
-        });
-    });
-    </script>
 </body>
 </html>

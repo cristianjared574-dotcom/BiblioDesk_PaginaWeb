@@ -9,6 +9,11 @@ if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO
 
 require_once __DIR__ . '/../../config/conexion.php';
 
+if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+    http_response_code(500);
+    exit('Error de conexión con la base de datos.');
+}
+
 mysqli_set_charset($conexion, 'utf8mb4');
 
 $nombre = $_SESSION['admin_nombre'] ?? 'Usuario';
@@ -26,34 +31,37 @@ if ($resLibros) {
 }
 
 $idLibro = '';
-$ubicacion = '';
+$LOCALIZACION = '';
 $estadoFisico = '';
 $observaciones = '';
 $error = '';
 
 if ($esEdicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $stmt = mysqli_prepare($conexion, "SELECT * FROM EJEMPLAR WHERE ID_EJEMPLAR = ?");
-    mysqli_stmt_bind_param($stmt, "i", $idEjemplar);
-    mysqli_stmt_execute($stmt);
-    $ej = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-    mysqli_stmt_close($stmt);
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "i", $idEjemplar);
+        mysqli_stmt_execute($stmt);
+        $resEj = mysqli_stmt_get_result($stmt);
+        $ej = $resEj ? mysqli_fetch_assoc($resEj) : null;
+        mysqli_stmt_close($stmt);
 
-    if ($ej) {
-        $idLibro = (string)($ej['ID_LIBRO'] ?? '');
-        $ubicacion = $ej['UBICACION'] ?? '';
-        $estadoFisico = $ej['ESTADO_FISICO'] ?? '';
-        $observaciones = $ej['OBSERVACIONES'] ?? '';
+        if ($ej) {
+            $idLibro = (string)($ej['ID_LIBRO'] ?? '');
+            $LOCALIZACION = (string)($ej['LOCALIZACION'] ?? '');
+            $estadoFisico = (string)($ej['ESTADO_FISICO'] ?? '');
+            $observaciones = (string)($ej['OBSERVACIONES'] ?? '');
+        }
     }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $idLibro = trim($_POST['id_libro'] ?? '');
-    $ubicacion = trim($_POST['ubicacion'] ?? '');
-    $estadoFisico = trim($_POST['estado_fisico'] ?? '');
-    $observaciones = trim($_POST['observaciones'] ?? '');
+    $idLibro = trim((string)($_POST['id_libro'] ?? ''));
+    $LOCALIZACION = trim((string)($_POST['LOCALIZACION'] ?? ''));
+    $estadoFisico = trim((string)($_POST['estado_fisico'] ?? ''));
+    $observaciones = trim((string)($_POST['observaciones'] ?? ''));
 
     // 1. Validar campos obligatorios.
-    if ($idLibro === '' || $ubicacion === '' || $estadoFisico === '') {
+    if ($idLibro === '' || !ctype_digit($idLibro) || (int)$idLibro <= 0 || $LOCALIZACION === '' || $estadoFisico === '') {
         $error = 'Por favor completa los campos obligatorios (*).';
     }
 
@@ -61,26 +69,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($error === '') {
         $libroInt = (int)$idLibro;
 
-        if ($esEdicion) {
-            $sql = "UPDATE EJEMPLAR SET ID_LIBRO = ?, UBICACION = ?, ESTADO_FISICO = ?, OBSERVACIONES = ? WHERE ID_EJEMPLAR = ?";
-            $stmt = mysqli_prepare($conexion, $sql);
-            mysqli_stmt_bind_param($stmt, "isssi", $libroInt, $ubicacion, $estadoFisico, $observaciones, $idEjemplar);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
+        try {
+            if ($esEdicion) {
+                $sql = "UPDATE EJEMPLAR
+                        SET ID_LIBRO = ?, LOCALIZACION = ?, ESTADO_FISICO = ?, OBSERVACIONES = ?
+                        WHERE ID_EJEMPLAR = ?";
+                $stmt = mysqli_prepare($conexion, $sql);
+                if (!$stmt) {
+                    throw new RuntimeException('No se pudo preparar la actualización del ejemplar.');
+                }
+                mysqli_stmt_bind_param($stmt, "isssi", $libroInt, $LOCALIZACION, $estadoFisico, $observaciones, $idEjemplar);
+                if (!mysqli_stmt_execute($stmt)) {
+                    throw new RuntimeException('No se pudo ejecutar la actualización: ' . mysqli_stmt_error($stmt));
+                }
+                mysqli_stmt_close($stmt);
 
-            header('Location: ejemplares.php?mensaje=actualizado');
-            exit;
-        } else {
-            $codigo = 'EJE' . str_pad((string)(time() % 10000), 4, '0', STR_PAD_LEFT);
-            $disponibilidad = 'Disponible';
-            $sql = "INSERT INTO EJEMPLAR (CODIGO_EJEMPLAR, ID_LIBRO, UBICACION, ESTADO_FISICO, DISPONIBILIDAD, OBSERVACIONES) VALUES (?, ?, ?, ?, ?, ?)";
-            $stmt = mysqli_prepare($conexion, $sql);
-            mysqli_stmt_bind_param($stmt, "sissss", $codigo, $libroInt, $ubicacion, $estadoFisico, $disponibilidad, $observaciones);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
+                header('Location: ejemplares.php?mensaje=actualizado');
+                exit;
+            } else {
+                $codigo = 'EJE' . str_pad((string)(time() % 10000), 4, '0', STR_PAD_LEFT);
+                $disponibilidad = 'Disponible';
+                $sql = "INSERT INTO EJEMPLAR (CODIGO_EJEMPLAR, ID_LIBRO, LOCALIZACION, ESTADO_FISICO, DISPONIBILIDAD, OBSERVACIONES)
+                        VALUES (?, ?, ?, ?, ?, ?)";
+                $stmt = mysqli_prepare($conexion, $sql);
+                if (!$stmt) {
+                    throw new RuntimeException('No se pudo preparar el registro del ejemplar.');
+                }
+                mysqli_stmt_bind_param($stmt, "sissss", $codigo, $libroInt, $LOCALIZACION, $estadoFisico, $disponibilidad, $observaciones);
+                if (!mysqli_stmt_execute($stmt)) {
+                    throw new RuntimeException('No se pudo guardar el ejemplar: ' . mysqli_stmt_error($stmt));
+                }
+                mysqli_stmt_close($stmt);
 
-            header('Location: ejemplares.php?mensaje=registrado');
-            exit;
+                header('Location: ejemplares.php?mensaje=registrado');
+                exit;
+            }
+        } catch (Throwable $e) {
+            $error = 'Error al guardar en la base de datos: ' . $e->getMessage();
         }
     }
 }
@@ -252,8 +277,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label for="ubicacion" class="form-label small fw-bold">Ubicación *</label>
-                            <input type="text" name="ubicacion" id="ubicacion" class="form-control" value="<?= htmlspecialchars($ubicacion) ?>" required>
+                            <label for="LOCALIZACION" class="form-label small fw-bold">Ubicación *</label>
+                            <input type="text" name="LOCALIZACION" id="LOCALIZACION" class="form-control" value="<?= htmlspecialchars($LOCALIZACION) ?>" required>
                         </div>
 
                         <div class="col-12 col-md-6">

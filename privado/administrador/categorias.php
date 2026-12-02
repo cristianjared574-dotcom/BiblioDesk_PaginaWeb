@@ -35,39 +35,87 @@ if (isset($_GET['msg']) && isset($mapaMensajes[$_GET['msg']])) {
 $busqueda = trim((string)($_GET['buscar'] ?? ''));
 $filtroEstado = strtoupper(trim((string)($_GET['estado'] ?? '')));
 
-$categorias = [];
-$sql = "SELECT ID_CATEGORIA, CLAVE_CATEGORIA, NOMBRE_CATEGORIA, DESCRIPCION, ESTADO
-        FROM CATEGORIA
-        WHERE 1=1";
-$tipos = "";
-$parametros = [];
+// Condiciones compartidas (COUNT y SELECT)
+$whereSql = " WHERE 1=1";
+$tiposFiltro = "";
+$paramsFiltro = [];
 
 if ($busqueda !== '') {
-    $sql .= " AND (
+    $whereSql .= " AND (
         CLAVE_CATEGORIA LIKE ? OR
         NOMBRE_CATEGORIA LIKE ? OR
         DESCRIPCION LIKE ? OR
         ESTADO LIKE ?
     )";
     $like = '%' . $busqueda . '%';
-    $tipos .= "ssss";
-    array_push($parametros, $like, $like, $like, $like);
+    $tiposFiltro .= "ssss";
+    array_push($paramsFiltro, $like, $like, $like, $like);
 }
 
 if ($filtroEstado === 'ACTIVO') {
-    $sql .= " AND UPPER(TRIM(CAST(ESTADO AS CHAR))) = 'ACTIVO'";
+    $whereSql .= " AND UPPER(TRIM(CAST(ESTADO AS CHAR))) = 'ACTIVO'";
 } elseif ($filtroEstado === 'BAJA') {
-    $sql .= " AND UPPER(TRIM(CAST(ESTADO AS CHAR))) IN ('INACTIVO', 'BAJA', '')";
+    $whereSql .= " AND UPPER(TRIM(CAST(ESTADO AS CHAR))) IN ('INACTIVO', 'BAJA', '')";
 }
 
-$sql .= " ORDER BY ID_CATEGORIA ASC";
+// Total de registros y paginación
+$porPagina = 8;
+$pagina = max(1, (int)($_GET['pagina'] ?? 1));
+$totalRegistros = 0;
+
+try {
+    $sqlCount = "SELECT COUNT(*) AS total FROM CATEGORIA" . $whereSql;
+    $stmtCount = mysqli_prepare($conexion, $sqlCount);
+    if ($stmtCount) {
+        if ($tiposFiltro !== "") {
+            mysqli_stmt_bind_param($stmtCount, $tiposFiltro, ...$paramsFiltro);
+        }
+        mysqli_stmt_execute($stmtCount);
+        $resCount = mysqli_stmt_get_result($stmtCount);
+        if ($resCount && ($filaCount = mysqli_fetch_assoc($resCount))) {
+            $totalRegistros = (int)($filaCount['total'] ?? 0);
+            mysqli_free_result($resCount);
+        }
+        mysqli_stmt_close($stmtCount);
+    } else {
+        $mensajeError = 'Error al consultar las categorías.';
+    }
+} catch (mysqli_sql_exception $e) {
+    $mensajeError = 'Revisa la tabla CATEGORIA en la base de datos: ' . $e->getMessage();
+}
+
+$totalPaginas = max(1, (int)ceil($totalRegistros / $porPagina));
+if ($pagina > $totalPaginas) {
+    $pagina = $totalPaginas;
+}
+$offset = ($pagina - 1) * $porPagina;
+
+// Helper para construir URLs de paginación conservando filtros
+function construirUrlPaginacion(int $numPagina, string $busqueda, string $filtroEstado): string {
+    $params = ['pagina' => $numPagina];
+    if ($busqueda !== '') {
+        $params['buscar'] = $busqueda;
+    }
+    if ($filtroEstado !== '') {
+        $params['estado'] = $filtroEstado;
+    }
+    return 'categorias.php?' . http_build_query($params);
+}
+
+// Consulta de página actual
+$categorias = [];
+$sql = "SELECT ID_CATEGORIA, CLAVE_CATEGORIA, NOMBRE_CATEGORIA, DESCRIPCION, ESTADO
+        FROM CATEGORIA" . $whereSql . "
+        ORDER BY ID_CATEGORIA ASC
+        LIMIT ? OFFSET ?";
+
+$tiposSelect = $tiposFiltro . "ii";
+$paramsSelect = array_merge($paramsFiltro, [$porPagina, $offset]);
 
 try {
     $stmtSelect = mysqli_prepare($conexion, $sql);
     if ($stmtSelect) {
-        if ($tipos !== "") {
-            mysqli_stmt_bind_param($stmtSelect, $tipos, ...$parametros);
-        }
+        mysqli_stmt_bind_param($stmtSelect, $tiposSelect, ...$paramsSelect);
         mysqli_stmt_execute($stmtSelect);
         $resultado = mysqli_stmt_get_result($stmtSelect);
         if ($resultado) {
@@ -77,11 +125,13 @@ try {
             mysqli_free_result($resultado);
         }
         mysqli_stmt_close($stmtSelect);
-    } else {
+    } elseif ($mensajeError === '') {
         $mensajeError = 'Error al consultar las categorías.';
     }
 } catch (mysqli_sql_exception $e) {
-    $mensajeError = 'Revisa la tabla CATEGORIA en la base de datos: ' . $e->getMessage();
+    if ($mensajeError === '') {
+        $mensajeError = 'Revisa la tabla CATEGORIA en la base de datos: ' . $e->getMessage();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -227,6 +277,36 @@ try {
             display: inline-block;
         }
         .btn-vino:hover {
+            background-color: #56100c;
+            color: #ffffff;
+        }
+        .btn-crema-pag {
+            background-color: #f3e8cf;
+            color: #2c241e;
+            border: 1px solid #e2d5bc;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-crema-pag:hover {
+            background-color: #e6d7b5;
+            color: #2c241e;
+        }
+        .btn-vino-pag {
+            background-color: #721712;
+            color: #ffffff;
+            border: 1px solid #721712;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-vino-pag:hover {
             background-color: #56100c;
             color: #ffffff;
         }
@@ -403,6 +483,15 @@ try {
             </form>
 
             <div class="table-card">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <span class="small text-muted">
+                        Mostrando <?= count($categorias) ?> de <?= $totalRegistros ?> registro<?= $totalRegistros === 1 ? '' : 's' ?>
+                    </span>
+                    <span class="small text-muted">
+                        Página <?= $pagina ?> de <?= $totalPaginas ?>
+                    </span>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-bd" id="tablaCategorias">
                         <thead>
@@ -455,6 +544,32 @@ try {
                         </tbody>
                     </table>
                 </div>
+
+                <?php if ($totalPaginas > 1): ?>
+                    <nav aria-label="Paginación de categorías" class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small text-muted">
+                            Página <?= $pagina ?> de <?= $totalPaginas ?>
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if ($pagina > 1): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina - 1, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPaginas; $p++): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($p, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="<?= $p === $pagina ? 'btn-vino-pag' : 'btn-crema-pag' ?>">
+                                    <?= $p ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($pagina < $totalPaginas): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina + 1, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Siguiente</a>
+                            <?php endif; ?>
+                        </div>
+                    </nav>
+                <?php endif; ?>
             </div>
         </main>
     </div>

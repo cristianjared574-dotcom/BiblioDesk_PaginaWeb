@@ -32,19 +32,34 @@ if (isset($_GET['msg']) && isset($mapaMensajes[$_GET['msg']])) {
     $mensajeExito = $mapaMensajes[$_GET['msg']];
 }
 
+// Roles disponibles (se completan dinámicamente con los registrados en EMPLEADO)
+$rolesOpciones = ['ADMINISTRADOR', 'BIBLIOTECARIO'];
+$resRoles = mysqli_query($conexion, "SELECT DISTINCT ROL FROM EMPLEADO WHERE ROL IS NOT NULL AND TRIM(ROL) <> '' ORDER BY ROL ASC");
+if ($resRoles) {
+    while ($filaRol = mysqli_fetch_assoc($resRoles)) {
+        $rolLimpiar = strtoupper(trim((string)($filaRol['ROL'] ?? '')));
+        if ($rolLimpiar !== '' && !in_array($rolLimpiar, $rolesOpciones, true)) {
+            $rolesOpciones[] = $rolLimpiar;
+        }
+    }
+    mysqli_free_result($resRoles);
+}
+
 // Filtros de búsqueda (GET)
 $busqueda = trim((string)($_GET['buscar'] ?? ''));
+$filtroRol = strtoupper(trim((string)($_GET['rol'] ?? '')));
+if (!in_array($filtroRol, $rolesOpciones, true)) {
+    $filtroRol = '';
+}
 $filtroEstado = strtoupper(trim((string)($_GET['estado'] ?? '')));
 
-$empleados = [];
-$sql = "SELECT ID_EMPLEADO, MATRICULA_EMPLEADO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, ROL, ESTADO
-        FROM EMPLEADO
-        WHERE 1=1";
-$tipos = "";
-$parametros = [];
+// Construcción de condiciones compartidas (COUNT y SELECT)
+$whereSql = " WHERE 1=1";
+$tiposFiltro = "";
+$paramsFiltro = [];
 
 if ($busqueda !== '') {
-    $sql .= " AND (
+    $whereSql .= " AND (
         MATRICULA_EMPLEADO LIKE ? OR
         NOMBRE LIKE ? OR
         APELLIDOP LIKE ? OR
@@ -55,23 +70,78 @@ if ($busqueda !== '') {
         ESTADO LIKE ?
     )";
     $like = '%' . $busqueda . '%';
-    $tipos .= "ssssssss";
-    array_push($parametros, $like, $like, $like, $like, $like, $like, $like, $like);
+    $tiposFiltro .= "ssssssss";
+    array_push($paramsFiltro, $like, $like, $like, $like, $like, $like, $like, $like);
+}
+
+if ($filtroRol !== '') {
+    $whereSql .= " AND UPPER(TRIM(ROL)) = ?";
+    $tiposFiltro .= "s";
+    $paramsFiltro[] = $filtroRol;
 }
 
 if (in_array($filtroEstado, ['ACTIVO', 'BAJA'], true)) {
-    $sql .= " AND ESTADO = ?";
-    $tipos .= "s";
-    $parametros[] = $filtroEstado;
+    $whereSql .= " AND ESTADO = ?";
+    $tiposFiltro .= "s";
+    $paramsFiltro[] = $filtroEstado;
 }
 
-$sql .= " ORDER BY ID_EMPLEADO ASC";
+// Total de registros y paginación
+$porPagina = 8;
+$pagina = max(1, (int)($_GET['pagina'] ?? 1));
+$totalRegistros = 0;
+
+$sqlCount = "SELECT COUNT(*) AS total FROM EMPLEADO" . $whereSql;
+$stmtCount = mysqli_prepare($conexion, $sqlCount);
+if ($stmtCount) {
+    if ($tiposFiltro !== "") {
+        mysqli_stmt_bind_param($stmtCount, $tiposFiltro, ...$paramsFiltro);
+    }
+    mysqli_stmt_execute($stmtCount);
+    $resCount = mysqli_stmt_get_result($stmtCount);
+    if ($resCount && ($filaCount = mysqli_fetch_assoc($resCount))) {
+        $totalRegistros = (int)($filaCount['total'] ?? 0);
+        mysqli_free_result($resCount);
+    }
+    mysqli_stmt_close($stmtCount);
+} else {
+    $mensajeError = 'Error al consultar las cuentas del personal.';
+}
+
+$totalPaginas = max(1, (int)ceil($totalRegistros / $porPagina));
+if ($pagina > $totalPaginas) {
+    $pagina = $totalPaginas;
+}
+$offset = ($pagina - 1) * $porPagina;
+
+// Helper para construir URLs de paginación conservando filtros
+function construirUrlPaginacion(int $numPagina, string $busqueda, string $filtroRol, string $filtroEstado): string {
+    $params = ['pagina' => $numPagina];
+    if ($busqueda !== '') {
+        $params['buscar'] = $busqueda;
+    }
+    if ($filtroRol !== '') {
+        $params['rol'] = $filtroRol;
+    }
+    if ($filtroEstado !== '') {
+        $params['estado'] = $filtroEstado;
+    }
+    return 'cuentas_personal.php?' . http_build_query($params);
+}
+
+// Consulta de página actual
+$empleados = [];
+$sql = "SELECT ID_EMPLEADO, MATRICULA_EMPLEADO, NOMBRE, APELLIDOP, APELLIDOM, CORREO, TELEFONO, ROL, ESTADO
+        FROM EMPLEADO" . $whereSql . "
+        ORDER BY ID_EMPLEADO ASC
+        LIMIT ? OFFSET ?";
+
+$tiposSelect = $tiposFiltro . "ii";
+$paramsSelect = array_merge($paramsFiltro, [$porPagina, $offset]);
 
 $stmtSelect = mysqli_prepare($conexion, $sql);
 if ($stmtSelect) {
-    if ($tipos !== "") {
-        mysqli_stmt_bind_param($stmtSelect, $tipos, ...$parametros);
-    }
+    mysqli_stmt_bind_param($stmtSelect, $tiposSelect, ...$paramsSelect);
     mysqli_stmt_execute($stmtSelect);
     $resultado = mysqli_stmt_get_result($stmtSelect);
     if ($resultado) {
@@ -81,7 +151,7 @@ if ($stmtSelect) {
         mysqli_free_result($resultado);
     }
     mysqli_stmt_close($stmtSelect);
-} else {
+} elseif ($mensajeError === '') {
     $mensajeError = 'Error al consultar las cuentas del personal.';
 }
 ?>
@@ -228,6 +298,36 @@ if ($stmtSelect) {
             display: inline-block;
         }
         .btn-vino:hover {
+            background-color: #56100c;
+            color: #ffffff;
+        }
+        .btn-crema-pag {
+            background-color: #f3e8cf;
+            color: #2c241e;
+            border: 1px solid #e2d5bc;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-crema-pag:hover {
+            background-color: #e6d7b5;
+            color: #2c241e;
+        }
+        .btn-vino-pag {
+            background-color: #721712;
+            color: #ffffff;
+            border: 1px solid #721712;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-vino-pag:hover {
             background-color: #56100c;
             color: #ffffff;
         }
@@ -379,7 +479,7 @@ if ($stmtSelect) {
 
             <form method="GET" action="cuentas_personal.php" id="formFiltros" class="filter-card">
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-7">
+                    <div class="col-md-5">
                         <label for="buscar" class="filter-label">Buscar por nombre, código o datos del registro</label>
                         <input
                             type="text"
@@ -392,6 +492,18 @@ if ($stmtSelect) {
                         >
                     </div>
                     <div class="col-md-3">
+                        <label for="rol" class="filter-label">Rol</label>
+                        <select id="rol" name="rol" class="filter-select">
+                            <option value="" <?= $filtroRol === '' ? 'selected' : '' ?>>Todos</option>
+                            <?php foreach ($rolesOpciones as $rolOp): ?>
+                                <?php $etiquetaRol = ucfirst(mb_strtolower($rolOp, 'UTF-8')); ?>
+                                <option value="<?= htmlspecialchars($rolOp, ENT_QUOTES, 'UTF-8') ?>" <?= $filtroRol === $rolOp ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($etiquetaRol, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <label for="estado" class="filter-label">Estado</label>
                         <select id="estado" name="estado" class="filter-select">
                             <option value="" <?= $filtroEstado === '' ? 'selected' : '' ?>>Todos</option>
@@ -406,6 +518,15 @@ if ($stmtSelect) {
             </form>
 
             <div class="table-card">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <span class="small text-muted">
+                        Mostrando <?= count($empleados) ?> de <?= $totalRegistros ?> registro<?= $totalRegistros === 1 ? '' : 's' ?>
+                    </span>
+                    <span class="small text-muted">
+                        Página <?= $pagina ?> de <?= $totalPaginas ?>
+                    </span>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-bd" id="tablaPersonal">
                         <thead>
@@ -431,6 +552,7 @@ if ($stmtSelect) {
                                         ($emp['APELLIDOP'] ?? '') . ' ' .
                                         ($emp['APELLIDOM'] ?? '')
                                     );
+                                    $rolRaw = strtoupper(trim((string)($emp['ROL'] ?? '')));
                                     $estadoRaw = strtoupper((string)($emp['ESTADO'] ?? 'ACTIVO'));
                                     $estadoTexto = ($estadoRaw === 'ACTIVO') ? 'Activo' : 'Baja';
                                     $textoBusqueda = mb_strtolower(trim(
@@ -444,6 +566,7 @@ if ($stmtSelect) {
                                     ), 'UTF-8');
                                     ?>
                                     <tr class="fila-empleado"
+                                        data-rol="<?= htmlspecialchars($rolRaw, ENT_QUOTES, 'UTF-8') ?>"
                                         data-estado="<?= htmlspecialchars($estadoRaw, ENT_QUOTES, 'UTF-8') ?>"
                                         data-busqueda="<?= htmlspecialchars($textoBusqueda, ENT_QUOTES, 'UTF-8') ?>">
                                         <td><?= htmlspecialchars($emp['MATRICULA_EMPLEADO'], ENT_QUOTES, 'UTF-8') ?></td>
@@ -465,6 +588,32 @@ if ($stmtSelect) {
                         </tbody>
                     </table>
                 </div>
+
+                <?php if ($totalPaginas > 1): ?>
+                    <nav aria-label="Paginación de cuentas del personal" class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small text-muted">
+                            Página <?= $pagina ?> de <?= $totalPaginas ?>
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if ($pagina > 1): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina - 1, $busqueda, $filtroRol, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPaginas; $p++): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($p, $busqueda, $filtroRol, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="<?= $p === $pagina ? 'btn-vino-pag' : 'btn-crema-pag' ?>">
+                                    <?= $p ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($pagina < $totalPaginas): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina + 1, $busqueda, $filtroRol, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Siguiente</a>
+                            <?php endif; ?>
+                        </div>
+                    </nav>
+                <?php endif; ?>
             </div>
         </main>
     </div>
@@ -473,6 +622,7 @@ if ($stmtSelect) {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const inputBuscar = document.getElementById('buscar');
+const selectRol = document.getElementById('rol');
 const selectEstado = document.getElementById('estado');
 const filasEmpleados = Array.from(document.querySelectorAll('.fila-empleado'));
 const filaSinCoincidencias = document.getElementById('filaSinCoincidenciasVivo');
@@ -490,17 +640,20 @@ function aplicarFiltros() {
     if (!filasEmpleados.length) return;
 
     const texto = normalizar(inputBuscar ? inputBuscar.value : '');
+    const rol = (selectRol ? selectRol.value : '').toUpperCase().trim();
     const estado = (selectEstado ? selectEstado.value : '').toUpperCase().trim();
     let visibles = 0;
 
     filasEmpleados.forEach(function (fila) {
+        const rolFila = (fila.dataset.rol || '').toUpperCase().trim();
         const estadoFila = (fila.dataset.estado || '').toUpperCase().trim();
         const datosFila = normalizar(fila.dataset.busqueda || fila.textContent);
 
+        const pasaRol = (rol === '' || rolFila === rol);
         const pasaEstado = (estado === '' || estadoFila === estado);
         const pasaTexto = (texto.length === 0 || datosFila.indexOf(texto) !== -1);
 
-        if (pasaEstado && pasaTexto) {
+        if (pasaRol && pasaEstado && pasaTexto) {
             fila.style.display = '';
             visibles++;
         } else {
@@ -516,6 +669,9 @@ function aplicarFiltros() {
 if (inputBuscar) {
     inputBuscar.addEventListener('input', aplicarFiltros);
     inputBuscar.addEventListener('keyup', aplicarFiltros);
+}
+if (selectRol) {
+    selectRol.addEventListener('change', aplicarFiltros);
 }
 if (selectEstado) {
     selectEstado.addEventListener('change', aplicarFiltros);

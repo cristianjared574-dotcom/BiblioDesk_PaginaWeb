@@ -63,61 +63,121 @@ $mensajes = [
 ];
 $alerta = $mensajes[$_GET['mensaje'] ?? ''] ?? null;
 
-$sql = "SELECT
-            L.ID_LIBRO,
-            L.CLAVE_LIBRO,
-            L.TITULO,
-            L.ESTADO,
-            C.NOMBRE_CATEGORIA,
-            E.NOMBRE_EDITORIAL,
-            GROUP_CONCAT(DISTINCT A.NOMBRE_COMPLETO ORDER BY A.NOMBRE_COMPLETO SEPARATOR ', ') AS AUTORES
-        FROM LIBRO L
-        INNER JOIN CATEGORIA C ON L.ID_CATEGORIA = C.ID_CATEGORIA
-        INNER JOIN EDITORIAL E ON L.ID_EDITORIAL = E.ID_EDITORIAL
-        LEFT JOIN LIBRO_AUTOR LA ON L.ID_LIBRO = LA.ID_LIBRO
-        LEFT JOIN AUTOR A ON LA.ID_AUTOR = A.ID_AUTOR
-        WHERE 1=1";
+$sqlBase = "SELECT
+                L.ID_LIBRO,
+                L.CLAVE_LIBRO,
+                L.TITULO,
+                L.ESTADO,
+                C.NOMBRE_CATEGORIA,
+                E.NOMBRE_EDITORIAL,
+                GROUP_CONCAT(DISTINCT A.NOMBRE_COMPLETO ORDER BY A.NOMBRE_COMPLETO SEPARATOR ', ') AS AUTORES
+            FROM LIBRO L
+            INNER JOIN CATEGORIA C ON L.ID_CATEGORIA = C.ID_CATEGORIA
+            INNER JOIN EDITORIAL E ON L.ID_EDITORIAL = E.ID_EDITORIAL
+            LEFT JOIN LIBRO_AUTOR LA ON L.ID_LIBRO = LA.ID_LIBRO
+            LEFT JOIN AUTOR A ON LA.ID_AUTOR = A.ID_AUTOR
+            WHERE 1=1";
 
 $tipos = '';
 $params = [];
 
 if ($buscar !== '') {
-    $sql .= " AND (L.CLAVE_LIBRO LIKE ? OR L.TITULO LIKE ? OR C.NOMBRE_CATEGORIA LIKE ? OR E.NOMBRE_EDITORIAL LIKE ? OR A.NOMBRE_COMPLETO LIKE ?)";
+    $sqlBase .= " AND (L.CLAVE_LIBRO LIKE ? OR L.TITULO LIKE ? OR C.NOMBRE_CATEGORIA LIKE ? OR E.NOMBRE_EDITORIAL LIKE ? OR A.NOMBRE_COMPLETO LIKE ?)";
     $like = "%{$buscar}%";
     $tipos .= 'sssss';
     array_push($params, $like, $like, $like, $like, $like);
 }
 
 if ($idCategoriaFiltro > 0) {
-    $sql .= " AND L.ID_CATEGORIA = ?";
+    $sqlBase .= " AND L.ID_CATEGORIA = ?";
     $tipos .= 'i';
     $params[] = $idCategoriaFiltro;
 }
 
 if ($idEditorialFiltro > 0) {
-    $sql .= " AND L.ID_EDITORIAL = ?";
+    $sqlBase .= " AND L.ID_EDITORIAL = ?";
     $tipos .= 'i';
     $params[] = $idEditorialFiltro;
 }
 
 if ($idAutorFiltro > 0) {
-    $sql .= " AND EXISTS (
-                SELECT 1 FROM LIBRO_AUTOR LA_FILTRO
-                WHERE LA_FILTRO.ID_LIBRO = L.ID_LIBRO
-                  AND LA_FILTRO.ID_AUTOR = ?
-              )";
+    $sqlBase .= " AND EXISTS (
+                    SELECT 1 FROM LIBRO_AUTOR LA_FILTRO
+                    WHERE LA_FILTRO.ID_LIBRO = L.ID_LIBRO
+                      AND LA_FILTRO.ID_AUTOR = ?
+                  )";
     $tipos .= 'i';
     $params[] = $idAutorFiltro;
 }
 
 if ($estadoValido !== '') {
-    $sql .= " AND L.ESTADO = ?";
+    $sqlBase .= " AND L.ESTADO = ?";
     $tipos .= 's';
     $params[] = $estadoValido;
 }
 
-$sql .= " GROUP BY L.ID_LIBRO, L.CLAVE_LIBRO, L.TITULO, L.ESTADO, C.NOMBRE_CATEGORIA, E.NOMBRE_EDITORIAL
-          ORDER BY L.ID_LIBRO DESC";
+$sqlBase .= " GROUP BY L.ID_LIBRO, L.CLAVE_LIBRO, L.TITULO, L.ESTADO, C.NOMBRE_CATEGORIA, E.NOMBRE_EDITORIAL";
+
+// Total de registros y paginación
+$porPagina = 8;
+$pagina = max(1, (int)($_GET['pagina'] ?? 1));
+$totalRegistros = 0;
+
+$sqlCount = "SELECT COUNT(*) AS total FROM (" . $sqlBase . ") AS sub_libros";
+$stmtCount = mysqli_prepare($conexion, $sqlCount);
+if (!$stmtCount) {
+    http_response_code(500);
+    exit('No se pudo preparar el conteo de libros.');
+}
+
+if ($tipos !== '') {
+    mysqli_stmt_bind_param($stmtCount, $tipos, ...$params);
+}
+
+mysqli_stmt_execute($stmtCount);
+$resCount = mysqli_stmt_get_result($stmtCount);
+if ($resCount && ($filaCount = mysqli_fetch_assoc($resCount))) {
+    $totalRegistros = (int)($filaCount['total'] ?? 0);
+    mysqli_free_result($resCount);
+}
+mysqli_stmt_close($stmtCount);
+
+$totalPaginas = max(1, (int)ceil($totalRegistros / $porPagina));
+if ($pagina > $totalPaginas) {
+    $pagina = $totalPaginas;
+}
+$offset = ($pagina - 1) * $porPagina;
+
+function construirUrlPaginacionLibros(
+    int $numPagina,
+    string $buscar,
+    int $idAutorFiltro,
+    int $idCategoriaFiltro,
+    int $idEditorialFiltro,
+    string $estadoValido
+): string {
+    $queryParams = ['pagina' => $numPagina];
+    if ($buscar !== '') {
+        $queryParams['buscar'] = $buscar;
+    }
+    if ($idAutorFiltro > 0) {
+        $queryParams['id_autor'] = $idAutorFiltro;
+    }
+    if ($idCategoriaFiltro > 0) {
+        $queryParams['id_categoria'] = $idCategoriaFiltro;
+    }
+    if ($idEditorialFiltro > 0) {
+        $queryParams['id_editorial'] = $idEditorialFiltro;
+    }
+    if ($estadoValido !== '') {
+        $queryParams['estado'] = $estadoValido;
+    }
+    return 'registros_libros.php?' . http_build_query($queryParams);
+}
+
+$sql = $sqlBase . " ORDER BY L.ID_LIBRO DESC LIMIT ? OFFSET ?";
+$tiposSelect = $tipos . 'ii';
+$paramsSelect = array_merge($params, [$porPagina, $offset]);
 
 $stmt = mysqli_prepare($conexion, $sql);
 if (!$stmt) {
@@ -125,10 +185,7 @@ if (!$stmt) {
     exit('No se pudo preparar la consulta de libros.');
 }
 
-if ($tipos !== '') {
-    mysqli_stmt_bind_param($stmt, $tipos, ...$params);
-}
-
+mysqli_stmt_bind_param($stmt, $tiposSelect, ...$paramsSelect);
 mysqli_stmt_execute($stmt);
 $resultado = mysqli_stmt_get_result($stmt);
 
@@ -299,6 +356,36 @@ $enlacesMenu = [
             background-color: #51130e;
             color: #ffffff;
         }
+        .btn-crema-pag {
+            background-color: #f3ead3;
+            color: #2c241e;
+            border: 1px solid #e6decb;
+            padding: 0.35rem 0.75rem;
+            border-radius: 7px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-crema-pag:hover {
+            background-color: #e7d8b5;
+            color: #2c241e;
+        }
+        .btn-guinda-pag {
+            background-color: #691b14;
+            color: #ffffff;
+            border: 1px solid #691b14;
+            padding: 0.35rem 0.75rem;
+            border-radius: 7px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-guinda-pag:hover {
+            background-color: #51130e;
+            color: #ffffff;
+        }
         @media (max-width: 767.98px) {
             .layout-panel {
                 flex-direction: column;
@@ -429,6 +516,15 @@ $enlacesMenu = [
             </form>
 
             <div class="tarjeta-tabla">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <span class="small text-muted">
+                        Mostrando <?= count($libros) ?> de <?= $totalRegistros ?> libro<?= $totalRegistros === 1 ? '' : 's' ?>
+                    </span>
+                    <span class="small text-muted">
+                        Página <?= $pagina ?> de <?= $totalPaginas ?>
+                    </span>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table tabla-bibliodesk mb-0">
                         <thead>
@@ -470,6 +566,32 @@ $enlacesMenu = [
                         </tbody>
                     </table>
                 </div>
+
+                <?php if ($totalPaginas > 1): ?>
+                    <nav aria-label="Paginación de libros" class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small text-muted">
+                            Página <?= $pagina ?> de <?= $totalPaginas ?>
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if ($pagina > 1): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacionLibros($pagina - 1, $buscar, $idAutorFiltro, $idCategoriaFiltro, $idEditorialFiltro, $estadoValido), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPaginas; $p++): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacionLibros($p, $buscar, $idAutorFiltro, $idCategoriaFiltro, $idEditorialFiltro, $estadoValido), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="<?= $p === $pagina ? 'btn-guinda-pag' : 'btn-crema-pag' ?>">
+                                    <?= $p ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($pagina < $totalPaginas): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacionLibros($pagina + 1, $buscar, $idAutorFiltro, $idCategoriaFiltro, $idEditorialFiltro, $estadoValido), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Siguiente</a>
+                            <?php endif; ?>
+                        </div>
+                    </nav>
+                <?php endif; ?>
             </div>
         </main>
     </div>
