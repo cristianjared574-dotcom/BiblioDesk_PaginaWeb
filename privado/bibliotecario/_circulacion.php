@@ -42,12 +42,19 @@ function bd_registrar_entrega(mysqli $conexion, int $idUsuario, int $idEjemplar,
     }
 
     $estadoRequerido = $idSolicitud === null ? 'DISPONIBLE' : 'RESERVADO';
-    $str = "SELECT e.ESTADO_FISICO, l.ESTADO AS ESTADO_LIBRO
+    $str = "SELECT e.ID_LIBRO, e.ESTADO_FISICO, l.ESTADO AS ESTADO_LIBRO
             FROM EJEMPLAR e INNER JOIN LIBRO l ON l.ID_LIBRO = e.ID_LIBRO
             WHERE e.ID_EJEMPLAR = ? AND e.DISPONIBILIDAD = ? FOR UPDATE";
     $ejemplar = bd_fila($conexion, $str, 'is', $idEjemplar, $estadoRequerido);
     if (!$ejemplar || $ejemplar['ESTADO_LIBRO'] !== 'ACTIVO') {
         throw new DomainException('El ejemplar ya no está disponible para esta entrega.');
+    }
+    if ($idSolicitud !== null) {
+        $str = "SELECT ID_LIBRO FROM SOLICITUD_PRESTAMO WHERE ID_SOLICITUD = ?";
+        $solicitud = bd_fila($conexion, $str, 'i', $idSolicitud);
+        if (!$solicitud || (int) $solicitud['ID_LIBRO'] !== (int) $ejemplar['ID_LIBRO']) {
+            throw new DomainException('El ejemplar reservado ya no corresponde al libro solicitado.');
+        }
     }
     if (bd_longitud($observaciones) > 500) {
         throw new DomainException('Las observaciones admiten hasta 500 caracteres.');

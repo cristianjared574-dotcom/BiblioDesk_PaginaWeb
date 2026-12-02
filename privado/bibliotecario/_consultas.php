@@ -53,3 +53,19 @@ function bd_error(mysqli_sql_exception $error): string {
     error_log($error->getMessage());
     return 'No se pudo completar la operación. Inténtalo de nuevo.';
 }
+
+function bd_fecha_valida(string $fecha): bool {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fecha)) {
+        return false;
+    }
+    $fechaConvertida = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha);
+    return $fechaConvertida !== false && $fechaConvertida->format('Y-m-d') === $fecha
+        && $fecha >= '1000-01-01' && $fecha < '9999-12-31';
+}
+
+function bd_estados_solicitud(): array {
+    return [
+        'PENDIENTE' => 'En revisión', 'APROBADA' => 'Lista para recoger', 'ATENDIDA' => 'Atendida',
+        'RECHAZADA' => 'Rechazada', 'CANCELADA' => 'Cancelada', 'VENCIDA' => 'Vencida',
+    ];
+}

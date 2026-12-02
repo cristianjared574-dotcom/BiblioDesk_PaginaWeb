@@ -1,49 +1,20 @@
 <?php
-session_start();
+require __DIR__ . '/_acceso.php';
 
-// Candado de seguridad: sesión activa y rol BIBLIOTECARIO
-if (!isset($_SESSION['admin_id']) || ($_SESSION['rol'] ?? '') !== 'BIBLIOTECARIO') {
-    header('Location: ../login.php?error=acceso_denegado');
-    exit;
-}
+$nombreUsuario = $nombre;
+$rolEtiqueta = strtolower($rol);
 
-require_once __DIR__ . '/../../config/conexion.php';
+$str = "SELECT COUNT(CASE WHEN FECHA_LIMITE_DEVOLUCION >= NOW() THEN 1 END) AS EN_CURSO,
+               COUNT(CASE WHEN FECHA_LIMITE_DEVOLUCION < NOW() THEN 1 END) AS ATRASADOS
+        FROM PRESTAMO WHERE FECHA_DEVOLUCION_REAL IS NULL";
+$prestamos = bd_fila($conexion, $str);
+$prestamosEnCurso = (int) $prestamos['EN_CURSO'];
+$prestamosAtrasados = (int) $prestamos['ATRASADOS'];
 
-$nombreUsuario = $_SESSION['admin_nombre'] ?? 'Usuario';
-$rolEtiqueta = strtolower($_SESSION['rol'] ?? 'bibliotecario');
-
-function bd_contar_filas($conexion, $sql) {
-    if (!isset($conexion) || !($conexion instanceof mysqli)) {
-        return 0;
-    }
-    try {
-        $res = mysqli_query($conexion, $sql);
-        if ($res) {
-            $total = mysqli_num_rows($res);
-            mysqli_free_result($res);
-            return $total;
-        }
-    } catch (mysqli_sql_exception $e) {
-        return 0;
-    }
-    return 0;
-}
-
-// Contadores seguros según columnas habituales en PRESTAMO y SOLICITUD
-$prestamosEnCurso = bd_contar_filas(
-    $conexion,
-    "SELECT ID_PRESTAMO FROM PRESTAMO WHERE FECHA_DEVOLUCION IS NULL"
-);
-
-$solicitudesAbiertas = bd_contar_filas(
-    $conexion,
-    "SELECT ID_SOLICITUD FROM SOLICITUD"
-);
-
-$prestamosAtrasados = bd_contar_filas(
-    $conexion,
-    "SELECT ID_PRESTAMO FROM PRESTAMO WHERE FECHA_DEVOLUCION IS NULL AND FECHA_VENCIMIENTO < CURDATE()"
-);
+$str = "SELECT COUNT(*) AS ABIERTAS FROM SOLICITUD_PRESTAMO
+        WHERE ESTADO = 'PENDIENTE'
+           OR (ESTADO = 'APROBADA' AND FECHA_LIMITE_RECOGIDA >= NOW())";
+$solicitudesAbiertas = (int) bd_fila($conexion, $str)['ABIERTAS'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -238,8 +209,7 @@ $prestamosAtrasados = bd_contar_filas(
                 <a href="categorias.php" class="sidebar-link">Categorías</a>
                 <a href="autores.php" class="sidebar-link">Autores</a>
                 <a href="editoriales.php" class="sidebar-link">Editoriales</a>
-                <a href="solicitudes.php" class="sidebar-link">Solicitudes</a>
-                <a href="prestamos.php" class="sidebar-link">Préstamos y devoluciones</a>
+                <a href="solicitudes.php" class="sidebar-link">Solicitudes, préstamos y devoluciones</a>
                 <a href="reportes.php" class="sidebar-link">Reportes</a>
                 <a href="perfil.php" class="sidebar-link">Mi perfil</a>
             </nav>
@@ -294,7 +264,7 @@ $prestamosAtrasados = bd_contar_filas(
                         </p>
                     </div>
                     <div class="d-flex flex-column align-items-md-end gap-2">
-                        <a href="solicitudes.php" class="btn-guinda-bd">Revisar solicitud</a>
+                        <a href="solicitudes.php?estado=revision" class="btn-guinda-bd">Revisar solicitud</a>
                         <a href="solicitudes.php" class="small fw-semibold text-decoration-none" style="color: #3b2316;">
                             Ver solicitudes
                         </a>
@@ -309,7 +279,7 @@ $prestamosAtrasados = bd_contar_filas(
                             <p class="small text-muted mb-3">
                                 Confirma el ejemplar reservado, identifica al lector y registra la entrega física.
                             </p>
-                            <a href="prestamos.php?accion=entrega" class="btn-crema-bd">Registrar entrega</a>
+                            <a href="solicitudes.php?estado=recoger" class="btn-crema-bd">Registrar entrega</a>
                         </div>
                     </div>
                     <div class="col-12 col-md-6 pe-0 ps-md-2">
@@ -318,7 +288,7 @@ $prestamosAtrasados = bd_contar_filas(
                             <p class="small text-muted mb-3">
                                 Revisa el estado físico del libro y cierra el préstamo conservando el historial.
                             </p>
-                            <a href="prestamos.php?accion=devolucion" class="btn-crema-bd">Registrar devolución</a>
+                            <a href="solicitudes.php?vista=prestamos&amp;estado=abiertos" class="btn-crema-bd">Registrar devolución</a>
                         </div>
                     </div>
                 </div>
@@ -326,7 +296,7 @@ $prestamosAtrasados = bd_contar_filas(
                 <!-- Atención sin solicitud previa -->
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2 w-100">
                     <h3 class="h5 fw-normal titulo-serif mb-0">Atención sin solicitud previa</h3>
-                    <a href="prestamos.php?accion=nuevo" class="btn-crema-bd">Registrar préstamo</a>
+                    <a href="prestamo_registrar.php" class="btn-crema-bd">Registrar préstamo</a>
                 </div>
             </main>
         </div>

@@ -14,7 +14,13 @@
             <?php while ($fila = mysqli_fetch_assoc($resultado)): ?>
                 <tr>
                     <?php foreach ($columnas as $campo => $columna): ?>
-                        <td><?= bd_e(($campo === 'ESTADO' ? $estadoEtiquetas[$fila[$campo]] : $fila[$campo]) ?? '—') ?></td>
+                        <td>
+                            <?php if ($campo === 'SOLICITUD' && !empty($fila['ID_SOLICITUD'])): ?>
+                                <a class="enlace-accion" href="solicitud_detalle.php?id=<?= (int) $fila['ID_SOLICITUD'] ?>"><?= bd_e($fila[$campo]) ?></a>
+                            <?php else: ?>
+                                <?= bd_e(($campo === 'ESTADO' ? $estadoEtiquetas[$fila[$campo]] : $fila[$campo]) ?? '—') ?>
+                            <?php endif; ?>
+                        </td>
                     <?php endforeach; ?>
                     <?php if (isset($rutaDetalle)): ?>
                         <td><a class="enlace-accion" href="<?= bd_e($rutaDetalle . '?id=' . (int) $fila['ID']) ?>">Ver detalle</a></td>

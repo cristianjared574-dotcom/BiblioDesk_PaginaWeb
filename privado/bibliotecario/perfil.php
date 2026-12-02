@@ -3,110 +3,108 @@ require_once __DIR__ . '/_acceso.php';
 
 $pagina = 'perfil.php';
 $titulo = 'Mi perfil';
-$descripcion = 'Administra tus datos de contacto y acceso.';
-$error = '';
-$str = "SELECT MATRICULA_EMPLEADO, CORREO, TELEFONO, PASSWORD_HASH,
+$descripcion = 'Consulta tus datos como bibliotecario.';
+
+if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
+    http_response_code(405);
+    header('Allow: GET, HEAD');
+    $error = 'Los datos de este perfil se muestran en modo consulta.';
+}
+
+$str = "SELECT MATRICULA_EMPLEADO, CORREO, TELEFONO, FECHA_REGISTRO,
                CONCAT_WS(' ', NOMBRE, APELLIDOP, NULLIF(APELLIDOM, '')) AS NOMBRE_COMPLETO
-        FROM EMPLEADO WHERE ID_EMPLEADO = ?";
+        FROM EMPLEADO WHERE ID_EMPLEADO = ? AND ROL = 'BIBLIOTECARIO' AND ESTADO = 'ACTIVO'";
 $empleado = bd_fila($conexion, $str, 'i', $idEmpleado);
 if (!$empleado) {
     header('Location: ../logout.php');
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    bd_validar_csrf();
-    $accion = bd_texto($_POST, 'accion');
-    try {
-        if ($accion === 'contacto') {
-            $correo = bd_texto($_POST, 'correo');
-            $telefono = bd_texto($_POST, 'telefono');
-            $empleado['CORREO'] = $correo;
-            $empleado['TELEFONO'] = $telefono;
-
-            if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || bd_longitud($correo) > 150 ||
-                ($telefono !== '' && !preg_match('/^\d{10}$/D', $telefono))) {
-                throw new DomainException('Escribe un correo válido y, si agregas teléfono, usa 10 dígitos.');
-            }
-            $str = "UPDATE EMPLEADO SET CORREO = ?, TELEFONO = NULLIF(?, '') WHERE ID_EMPLEADO = ?";
-            bd_consulta($conexion, $str, 'ssi', $correo, $telefono, $idEmpleado);
-            bd_aviso('Se guardaron tus datos de contacto.', 'perfil.php');
-        }
-        if ($accion === 'contrasena') {
-            $actual = is_string($_POST['actual'] ?? null) ? $_POST['actual'] : '';
-            $nueva = is_string($_POST['nueva'] ?? null) ? $_POST['nueva'] : '';
-            $confirmar = is_string($_POST['confirmar'] ?? null) ? $_POST['confirmar'] : '';
-
-            if (!password_verify($actual, $empleado['PASSWORD_HASH'])) {
-                throw new DomainException('La contraseña actual es incorrecta.');
-            }
-            if (!preg_match('/^\S(?:.*\S)?$/usD', $nueva) || bd_longitud($nueva) < 8 ||
-                strlen($nueva) > 72 || str_contains($nueva, "\0")) {
-                throw new DomainException('Escribe al menos 8 caracteres, hasta 72 bytes y sin espacios al inicio o al final.');
-            }
-            if ($nueva !== $confirmar) {
-                throw new DomainException('La confirmación de contraseña no coincide.');
-            }
-
-            $hash = password_hash($nueva, PASSWORD_DEFAULT);
-            $str = "UPDATE EMPLEADO SET PASSWORD_HASH = ? WHERE ID_EMPLEADO = ? AND BINARY PASSWORD_HASH = ?";
-            $actualizados = bd_consulta($conexion, $str, 'sis', $hash, $idEmpleado, $empleado['PASSWORD_HASH']);
-            if ($actualizados !== 1) {
-                throw new DomainException('La contraseña cambió durante la operación. Vuelve a intentarlo.');
-            }
-            session_regenerate_id(true);
-            bd_aviso('Se actualizó tu contraseña.', 'perfil.php');
-        }
-        throw new DomainException('Selecciona la operación que quieres guardar.');
-    } catch (DomainException $excepcion) {
-        $error = $excepcion->getMessage();
-    } catch (mysqli_sql_exception $excepcion) {
-        $error = $excepcion->getCode() === 1062 ? 'El correo ya está registrado.' : bd_error($excepcion);
-    }
-}
-require __DIR__ . '/_encabezado.php';
+require __DIR__ . '/_panel.php';
 ?>
-<section class="tarjeta-tabla mb-4">
-    <h2 class="h3 titulo-serif"><?= bd_e($empleado['NOMBRE_COMPLETO']) ?></h2>
-    <p>Matrícula: <?= bd_e($empleado['MATRICULA_EMPLEADO']) ?></p>
-    <form method="post">
-        <input type="hidden" name="csrf" value="<?= bd_e(bd_csrf()) ?>">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" for="correo">Correo electrónico *</label>
-                <input class="form-control" type="email" name="correo" id="correo" maxlength="150" required
-                       autocomplete="email" value="<?= bd_e($empleado['CORREO']) ?>">
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiblioDesk - <?= bd_e($titulo) ?></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style><?= $estilosPanel ?></style>
+</head>
+<body class="panel-bibliotecario">
+<div class="layout-panel">
+    <aside class="sidebar-bd">
+        <a href="inicio.php" class="text-decoration-none text-white d-flex align-items-center gap-2">
+            <img class="logo-bibliotecario" src="../../img/logo-bibliodesk.png" width="1126" height="1088" alt="">
+            <span>
+                <span class="d-block fw-bold fs-4 titulo-serif text-white">BiblioDesk</span>
+                <span class="d-block marca-bibliotecario">UN ESPACIO PARA DESCUBRIR</span>
+            </span>
+        </a>
+        <p class="sidebar-subtitulo"><?= bd_e($rol) ?></p>
+        <nav aria-label="Navegación de bibliotecario">
+            <ul class="list-unstyled mb-0">
+                <?php foreach ($enlacesMenu as $ruta => $texto): ?>
+                    <li>
+                        <a class="sidebar-link<?= $pagina === $ruta ? ' activo' : '' ?>" href="<?= bd_e($ruta) ?>"
+                           <?= $pagina === $ruta ? 'aria-current="page"' : '' ?>><?= bd_e($texto) ?></a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </nav>
+        <a href="../logout.php?<?= bd_e(http_build_query($regresoLogout)) ?>" class="btn-cerrar-bd">Cerrar sesión</a>
+    </aside>
+    <div class="contenido-derecho">
+        <header class="topbar-crema">
+            <span class="small fw-bold"><?= bd_e($titulo) ?></span>
+            <span class="topbar-usuario"><?= bd_e($nombre) ?> &middot; bibliotecario</span>
+        </header>
+        <main class="main-panel">
+            <small class="text-uppercase fw-bold etiqueta-biblioteca">BIBLIODESK &middot; BIBLIOTECA</small>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1 mb-1">
+                <h1 class="mb-0 titulo-serif"><?= bd_e($titulo) ?></h1>
+                <?php if (isset($rutaAccion, $textoAccion)): ?>
+                    <a href="<?= bd_e($rutaAccion) ?>" class="btn btn-guinda px-3 py-2"><?= bd_e($textoAccion) ?></a>
+                <?php endif; ?>
             </div>
-            <div class="col-md-6">
-                <label class="form-label" for="telefono">Teléfono</label>
-                <input class="form-control" type="tel" name="telefono" id="telefono" maxlength="10" pattern="[0-9]{10}"
-                       autocomplete="tel-national" value="<?= bd_e($empleado['TELEFONO']) ?>">
-            </div>
-        </div>
-        <button class="btn btn-guinda mt-3" type="submit" name="accion" value="contacto">Guardar datos</button>
-    </form>
-</section>
-
-<section class="tarjeta-tabla">
-    <h2 class="h3 titulo-serif">Cambiar contraseña</h2>
-    <p>Confirma tu contraseña actual para establecer una nueva.</p>
-    <form method="post">
-        <input type="hidden" name="csrf" value="<?= bd_e(bd_csrf()) ?>">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" for="actual">Contraseña actual *</label>
-                <input class="form-control" type="password" name="actual" id="actual" autocomplete="current-password" required>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" for="nueva">Nueva contraseña *</label>
-                <input class="form-control" type="password" name="nueva" id="nueva" autocomplete="new-password" minlength="8" maxlength="72" required>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" for="confirmar">Confirmar nueva contraseña *</label>
-                <input class="form-control" type="password" name="confirmar" id="confirmar" autocomplete="new-password" minlength="8" maxlength="72" required>
-            </div>
-        </div>
-        <button class="btn btn-guinda mt-3" type="submit" name="accion" value="contrasena">Actualizar contraseña</button>
-    </form>
-</section>
-<?php require __DIR__ . '/_pie.php'; ?>
+            <p class="text-muted mb-4"><?= bd_e($descripcion) ?></p>
+            <?php if (!empty($error)): ?>
+                <p class="alert alert-danger" role="alert"><?= bd_e($error) ?></p>
+            <?php endif; ?>
+            <?php if ($aviso !== ''): ?>
+                <p class="alert alert-success" role="status"><?= bd_e($aviso) ?></p>
+            <?php endif; ?>
+            <section class="tarjeta-tabla" aria-labelledby="datosPerfil">
+                <h2 class="h3 titulo-serif mb-4" id="datosPerfil"><?= bd_e($empleado['NOMBRE_COMPLETO']) ?></h2>
+                <dl class="row g-3 mb-0">
+                    <div class="col-md-6">
+                        <dt>Matrícula</dt>
+                        <dd class="mb-0"><?= bd_e($empleado['MATRICULA_EMPLEADO']) ?></dd>
+                    </div>
+                    <div class="col-md-6">
+                        <dt>Rol</dt>
+                        <dd class="mb-0">Bibliotecario</dd>
+                    </div>
+                    <div class="col-md-6">
+                        <dt>Correo electrónico</dt>
+                        <dd class="mb-0 text-break"><?= bd_e($empleado['CORREO']) ?></dd>
+                    </div>
+                    <div class="col-md-6">
+                        <dt>Teléfono</dt>
+                        <dd class="mb-0"><?= bd_e($empleado['TELEFONO'] ?: 'Sin registrar') ?></dd>
+                    </div>
+                    <div class="col-md-6">
+                        <dt>Fecha de registro</dt>
+                        <dd class="mb-0"><?= bd_e($empleado['FECHA_REGISTRO']) ?></dd>
+                    </div>
+                </dl>
+            </section>
+        </main>
+        <footer class="pie-panel px-3 px-md-4 py-3">
+            <p class="small mb-0">BiblioDesk · Proyecto académico</p>
+        </footer>
+    </div>
+</div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
