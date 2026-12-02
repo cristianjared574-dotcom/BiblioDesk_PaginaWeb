@@ -1,0 +1,215 @@
+<?php
+session_start();
+
+// Solo entra un lector con sesión activa
+if ((!isset($_SESSION['usuario_id']) && !isset($_SESSION['admin_id']))
+    || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'LECTOR') {
+    header('Location: ../login.php?error=acceso_denegado');
+    exit;
+}
+
+require_once __DIR__ . '/../../config/conexion.php';
+
+$idUsuario     = (int)($_SESSION['usuario_id'] ?? $_SESSION['admin_id']);
+$nombreUsuario = (string)($_SESSION['usuario_nombre'] ?? $_SESSION['admin_nombre'] ?? 'Lector');
+$primerNombre  = explode(' ', trim($nombreUsuario))[0];
+$alerta        = null;
+
+// Escapa texto para mostrarlo en HTML
+function e($texto) {
+    return htmlspecialchars((string)$texto, ENT_QUOTES, 'UTF-8');
+}
+
+// Imagen de portada (busca en uploads/galeria y uploads/portadas)
+function portada($ruta, $titulo) {
+    $archivo = basename((string)$ruta);
+    foreach (['galeria', 'portadas'] as $carpeta) {
+        if ($archivo !== '' && file_exists(__DIR__ . "/../../uploads/$carpeta/$archivo")) {
+            return '<img src="../../uploads/' . $carpeta . '/' . e($archivo) . '" alt="Portada de ' . e($titulo) . '" class="portada rounded">';
+        }
+    }
+    return '<div class="portada rounded bg-secondary text-white d-flex align-items-center justify-content-center text-center p-2 small">' . e($titulo) . '</div>';
+}
+$mensajes = [
+    'libro_no_encontrado' => ['tipo' => 'warning', 'texto' => 'Ese libro no existe o ya no está disponible.'],
+];
+$alerta = $mensajes[$_GET['error'] ?? ''] ?? null;
+
+$buscar    = trim((string)($_GET['q'] ?? ''));
+$categoria = (int)($_GET['categoria'] ?? 0);
+
+// Categorías para el filtro
+$categorias = [];
+$resultado = mysqli_query($conexion, "SELECT ID_CATEGORIA, NOMBRE_CATEGORIA FROM CATEGORIA WHERE ESTADO = 'ACTIVO' ORDER BY NOMBRE_CATEGORIA");
+while ($fila = mysqli_fetch_assoc($resultado)) {
+    $categorias[] = $fila;
+}
+
+// Libros activos con sus autores y ejemplares disponibles
+$sql = "SELECT L.ID_LIBRO, L.TITULO, L.RUTA_PORTADA,
+               (SELECT GROUP_CONCAT(A.NOMBRE_COMPLETO SEPARATOR ', ')
+                FROM LIBRO_AUTOR LA INNER JOIN AUTOR A ON LA.ID_AUTOR = A.ID_AUTOR
+                WHERE LA.ID_LIBRO = L.ID_LIBRO) AS AUTORES,
+               (SELECT COUNT(*) FROM EJEMPLAR E
+                WHERE E.ID_LIBRO = L.ID_LIBRO AND E.DISPONIBILIDAD = 'DISPONIBLE') AS DISPONIBLES
+        FROM LIBRO L
+        WHERE L.ESTADO = 'ACTIVO'";
+$tipos  = '';
+$params = [];
+
+if ($buscar !== '') {
+    $sql .= " AND (L.TITULO LIKE ? OR L.ISBN LIKE ? OR EXISTS (
+                  SELECT 1 FROM LIBRO_AUTOR LA INNER JOIN AUTOR A ON LA.ID_AUTOR = A.ID_AUTOR
+                  WHERE LA.ID_LIBRO = L.ID_LIBRO AND A.NOMBRE_COMPLETO LIKE ?))";
+    $like = "%$buscar%";
+    $tipos .= 'sss';
+    array_push($params, $like, $like, $like);
+}
+if ($categoria > 0) {
+    $sql .= " AND L.ID_CATEGORIA = ?";
+    $tipos .= 'i';
+    $params[] = $categoria;
+}
+$sql .= " ORDER BY L.TITULO";
+
+$stmt = mysqli_prepare($conexion, $sql);
+if ($tipos !== '') {
+    mysqli_stmt_bind_param($stmt, $tipos, ...$params);
+}
+mysqli_stmt_execute($stmt);
+$resultado = mysqli_stmt_get_result($stmt);
+$libros = [];
+while ($fila = mysqli_fetch_assoc($resultado)) {
+    $libros[] = $fila;
+}
+mysqli_stmt_close($stmt);
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo - BiblioDesk</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* Solo colores de marca y detalles que Bootstrap no trae */
+        body { background-color: #fcfaf5; color: #2c241e; }
+        h1, h2, h3, h4, h5, h6, .serif { font-family: Georgia, "Times New Roman", serif; }
+        h1, h2, h3, h4, h5, h6 { color: #241911; }
+        .bg-cafe { background-color: #3b2316; }
+        .bg-crema { background-color: #f3ead3; }
+        .migas { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: #a2492f; }
+        .sidebar-label { font-size: 0.68rem; letter-spacing: 0.08em; font-weight: 700; color: #d7b26d; }
+        .portada { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+        .nav-pills .nav-link { font-size: 0.88rem; padding: 0.55rem 0.75rem; }
+        .nav-pills .nav-link.active { background-color: #691b14; }
+        .nav-pills .nav-link:not(.active):hover { background-color: rgba(255, 255, 255, 0.08); }
+        .btn-guinda { background-color: #691b14; color: #fff; border: 0; }
+        .btn-guinda:hover { background-color: #51130e; color: #fff; }
+        .btn-crema { background-color: #f3ead3; color: #2c241e; border: 0; }
+        .btn-crema:hover { background-color: #e7d8b5; color: #2c241e; }
+        .table thead th { background-color: #f3ead3; }
+    </style>
+</head>
+<body>
+<div class="container-fluid p-0">
+    <div class="row g-0 min-vh-100">
+
+        <!-- Menú lateral -->
+        <aside class="col-md-3 col-xl-2 bg-cafe text-white">
+            <div class="position-sticky top-0 p-3">
+                <a href="inicio.php" class="text-decoration-none text-white d-block px-2 mb-3">
+                    <div class="fw-bold fs-4 serif text-white">BiblioDesk</div>
+                    <div class="small" style="font-size: 0.65rem; letter-spacing: 0.08em;">UN ESPACIO PARA DESCUBRIR</div>
+                </a>
+
+                <div class="sidebar-label px-2 mb-2">LECTOR</div>
+
+                <nav class="nav nav-pills flex-column mb-3">
+                    <a href="inicio.php" class="nav-link text-white">Mi cuenta</a>
+                    <a href="catalogo.php" class="nav-link text-white active">Catálogo</a>
+                    <a href="mis_solicitudes.php" class="nav-link text-white">Mis solicitudes</a>
+                    <a href="mis_prestamos.php" class="nav-link text-white">Mis préstamos</a>
+                    <a href="mi_perfil.php" class="nav-link text-white">Mi perfil</a>
+                </nav>
+
+                <a href="../logout.php" class="btn btn-crema btn-sm fw-semibold">Cerrar sesión</a>
+            </div>
+        </aside>
+
+        <!-- Contenido -->
+        <div class="col d-flex flex-column">
+            <header class="bg-crema d-flex justify-content-between align-items-center px-4 py-3">
+                <span class="small text-muted">Catálogo</span>
+                <span class="small"><?= e($nombreUsuario) ?> &middot; lector</span>
+            </header>
+
+            <main class="p-4 flex-grow-1">
+
+                <?php if ($alerta): ?>
+                    <div class="alert alert-<?= e($alerta['tipo']) ?> alert-dismissible fade show" role="alert">
+                        <?= e($alerta['texto']) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                    </div>
+                <?php endif; ?>
+
+                <div class="migas mb-1">BiblioDesk · Biblioteca</div>
+                <h1 class="h2 serif fw-normal mb-1">Catálogo público</h1>
+                <p class="text-muted small mb-4">Busca por título, autor o ISBN y consulta la disponibilidad.</p>
+
+                <!-- Buscador -->
+                <form method="get" class="card bg-crema border-0 mb-4">
+                    <div class="card-body">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold" for="q">Buscar libros</label>
+                                <input type="text" class="form-control" id="q" name="q" value="<?= e($buscar) ?>">
+                            </div>
+                            <div class="col-8 col-md-4">
+                                <label class="form-label small fw-bold" for="categoria">Categoría</label>
+                                <select class="form-select" id="categoria" name="categoria">
+                                    <option value="0">Todas</option>
+                                    <?php foreach ($categorias as $c): ?>
+                                        <option value="<?= (int)$c['ID_CATEGORIA'] ?>" <?= $categoria === (int)$c['ID_CATEGORIA'] ? 'selected' : '' ?>>
+                                            <?= e($c['NOMBRE_CATEGORIA']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-4 col-md-2 d-grid">
+                                <button type="submit" class="btn btn-guinda fw-semibold">Buscar</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <?php if (empty($libros)): ?>
+                    <div class="alert alert-light border">No encontramos libros con esos criterios. Prueba con otro título, autor o categoría.</div>
+                <?php endif; ?>
+
+                <!-- Libros -->
+                <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+                    <?php foreach ($libros as $libro): ?>
+                        <div class="col">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="card-body d-flex flex-column">
+                                    <?= portada($libro['RUTA_PORTADA'], $libro['TITULO']) ?>
+                                    <h2 class="h6 fw-bold mt-3 mb-1"><?= e($libro['TITULO']) ?></h2>
+                                    <p class="small mb-1"><?= e($libro['AUTORES']) ?></p>
+                                    <p class="small mb-3 <?= (int)$libro['DISPONIBLES'] === 0 ? 'text-danger' : 'text-muted' ?>">
+                                        <?= (int)$libro['DISPONIBLES'] ?> ejemplares disponibles
+                                    </p>
+                                    <a href="libro.php?id=<?= (int)$libro['ID_LIBRO'] ?>" class="btn btn-crema btn-sm fw-semibold mt-auto align-self-start">Ver libro</a>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+            </main>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
