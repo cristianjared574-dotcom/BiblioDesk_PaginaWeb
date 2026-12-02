@@ -451,7 +451,7 @@ if ($resCatsSrv) {
 }
 
 // Servicios con paginación
-$porPaginaSrv = 6;
+$porPaginaSrv = 4;
 $paginaSrv = max(1, (int)($_GET['pagina_srv'] ?? 1));
 
 $totalServicios = 0;
@@ -517,7 +517,7 @@ if ($idEditarSrv > 0) {
 }
 
 // Noticias con paginación
-$porPaginaNot = 6;
+$porPaginaNot = 3;
 $paginaNot = max(1, (int)($_GET['pagina_not'] ?? 1));
 
 $totalNoticias = 0;
@@ -775,6 +775,13 @@ if ($stmtLegalGet) {
             border-radius: 6px;
             border: 1px solid #e2d5b8;
         }
+        .panel-form-bd {
+            background-color: #fcfaf5;
+            border: 1px solid #ebe4d5;
+            border-left: 4px solid #7a2323;
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
         .btn-logout {
             background-color: #efe4c8;
             color: #2c241e;
@@ -866,7 +873,20 @@ if ($stmtLegalGet) {
 
             <!--Preguntas frecuentes-->
             <?php if ($tabActiva === 'preguntas'): ?>
-                <div class="tarjeta-admin mb-4">
+                <?php $formPreguntaAbierto = ($idEditarFaq > 0) || ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errores)); ?>
+
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Preguntas registradas</h2>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <span class="small text-muted">
+                            Página <?= $paginaFaq ?> de <?= $totalPaginasFaq ?> (<?= $totalPreguntasFaq ?> en total)
+                        </span>
+                            <button type="button" class="btn-vino-bd" data-bs-toggle="collapse" data-bs-target="#formPregunta" aria-expanded="<?= $formPreguntaAbierto ? 'true' : 'false' ?>" aria-controls="formPregunta">+ Nueva pregunta</button>
+                        </div>
+                    </div>
+                <div class="collapse <?= $formPreguntaAbierto ? 'show' : '' ?>" id="formPregunta">
+                    <div class="panel-form-bd mb-4">
                     <h2 class="h5 fw-bold mb-3">
                         <?= (int)$faqEditar['ID_PREGUNTA'] > 0 ? 'Editar pregunta frecuente' : 'Nueva pregunta frecuente' ?>
                     </h2>
@@ -901,20 +921,14 @@ if ($stmtLegalGet) {
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar pregunta</button>
+                            <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formPregunta">Cancelar</button>
                             <?php if ((int)$faqEditar['ID_PREGUNTA'] > 0): ?>
                                 <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq ?>" class="btn-crema-bd">Cancelar edición</a>
                             <?php endif; ?>
                         </div>
                     </form>
                 </div>
-
-                <div class="tarjeta-admin">
-                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <h2 class="h5 fw-bold mb-0">Preguntas registradas</h2>
-                        <span class="small text-muted">
-                            Página <?= $paginaFaq ?> de <?= $totalPaginasFaq ?> (<?= $totalPreguntasFaq ?> en total)
-                        </span>
-                    </div>
+                </div>
 
                     <div class="table-responsive">
                         <table class="table tabla-bd align-middle mb-0">
@@ -975,7 +989,20 @@ if ($stmtLegalGet) {
 
             <!--Servicios-->
             <?php elseif ($tabActiva === 'servicios'): ?>
-                <div class="tarjeta-admin mb-4">
+                <?php $formServicioAbierto = ($idEditarSrv > 0) || ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errores)); ?>
+
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Servicios registrados</h2>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <span class="small text-muted">
+                            Página <?= $paginaSrv ?> de <?= $totalPaginasSrv ?> (<?= $totalServicios ?> en total)
+                        </span>
+                            <button type="button" class="btn-vino-bd" data-bs-toggle="collapse" data-bs-target="#formServicio" aria-expanded="<?= $formServicioAbierto ? 'true' : 'false' ?>" aria-controls="formServicio">+ Nuevo servicio</button>
+                        </div>
+                    </div>
+                <div class="collapse <?= $formServicioAbierto ? 'show' : '' ?>" id="formServicio">
+                    <div class="panel-form-bd mb-4">
                     <h2 class="h5 fw-bold mb-3">
                         <?= (int)$srvEditar['ID_SERVICIO'] > 0 ? 'Editar servicio' : 'Nuevo servicio' ?>
                     </h2>
@@ -1016,20 +1043,14 @@ if ($stmtLegalGet) {
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar servicio</button>
+                            <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formServicio">Cancelar</button>
                             <?php if ((int)$srvEditar['ID_SERVICIO'] > 0): ?>
                                 <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv ?>" class="btn-crema-bd">Cancelar edición</a>
                             <?php endif; ?>
                         </div>
                     </form>
                 </div>
-
-                <div class="tarjeta-admin">
-                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <h2 class="h5 fw-bold mb-0">Servicios registrados</h2>
-                        <span class="small text-muted">
-                            Página <?= $paginaSrv ?> de <?= $totalPaginasSrv ?> (<?= $totalServicios ?> en total)
-                        </span>
-                    </div>
+                </div>
 
                     <div class="table-responsive">
                         <table class="table tabla-bd align-middle mb-0">
@@ -1090,7 +1111,20 @@ if ($stmtLegalGet) {
 
             <!--noticias-->
             <?php elseif ($tabActiva === 'noticias'): ?>
-                <div class="tarjeta-admin mb-4">
+                <?php $formNoticiaAbierto = ($idEditarNot > 0) || ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($errores)); ?>
+
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Noticias y actividades registradas</h2>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <span class="small text-muted">
+                            Página <?= $paginaNot ?> de <?= $totalPaginasNot ?> (<?= $totalNoticias ?> en total)
+                        </span>
+                            <button type="button" class="btn-vino-bd" data-bs-toggle="collapse" data-bs-target="#formNoticia" aria-expanded="<?= $formNoticiaAbierto ? 'true' : 'false' ?>" aria-controls="formNoticia">+ Nueva noticia</button>
+                        </div>
+                    </div>
+                <div class="collapse <?= $formNoticiaAbierto ? 'show' : '' ?>" id="formNoticia">
+                    <div class="panel-form-bd mb-4">
                     <h2 class="h5 fw-bold mb-3">
                         <?= (int)$notEditar['ID_NOTICIA'] > 0 ? 'Editar noticia o actividad' : 'Nueva noticia o actividad' ?>
                     </h2>
@@ -1135,20 +1169,14 @@ if ($stmtLegalGet) {
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar noticia</button>
+                            <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formNoticia">Cancelar</button>
                             <?php if ((int)$notEditar['ID_NOTICIA'] > 0): ?>
                                 <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot ?>" class="btn-crema-bd">Cancelar edición</a>
                             <?php endif; ?>
                         </div>
                     </form>
                 </div>
-
-                <div class="tarjeta-admin">
-                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <h2 class="h5 fw-bold mb-0">Noticias y actividades registradas</h2>
-                        <span class="small text-muted">
-                            Página <?= $paginaNot ?> de <?= $totalPaginasNot ?> (<?= $totalNoticias ?> en total)
-                        </span>
-                    </div>
+                </div>
 
                     <div class="table-responsive">
                         <table class="table tabla-bd align-middle mb-0">
