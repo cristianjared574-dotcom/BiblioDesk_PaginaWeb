@@ -95,6 +95,12 @@ if ($esEdicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     $datos[$campo] = (string)$libroActual[$campo];
                 }
             }
+            if (array_key_exists('NUMERO_PAGINAS', $libroActual) && $libroActual['NUMERO_PAGINAS'] !== null) {
+                $datos['NUM_PAGINAS'] = (string)$libroActual['NUMERO_PAGINAS'];
+            }
+            if (array_key_exists('RUTA_PORTADA', $libroActual) && $libroActual['RUTA_PORTADA'] !== null) {
+                $datos['PORTADA'] = (string)$libroActual['RUTA_PORTADA'];
+            }
 
             $stmtAutLib = mysqli_prepare($conexion, "SELECT ID_AUTOR FROM LIBRO_AUTOR WHERE ID_LIBRO = ?");
             if ($stmtAutLib) {
@@ -226,73 +232,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         mysqli_begin_transaction($conexion);
         $okOperacion = false;
 
-        if ($esEdicion) {
-            $sqlUpdate = "UPDATE LIBRO SET TITULO = ?, ID_CATEGORIA = ?, ID_EDITORIAL = ?, ISBN = ?, ANIO_PUBLICACION = ?, EDICION = ?, NUM_PAGINAS = ?, PORTADA = ?, ESTADO = ?, DESCRIPCION = ? WHERE ID_LIBRO = ?";
-            $stmtUpd = mysqli_prepare($conexion, $sqlUpdate);
-            if ($stmtUpd) {
-                mysqli_stmt_bind_param($stmtUpd, "siisisisssi", $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal, $idLibro);
-                if (mysqli_stmt_execute($stmtUpd)) {
-                    $okOperacion = true;
-                } else {
-                    $errores[] = 'No se pudo actualizar el libro: ' . mysqli_error($conexion);
+        try {
+            if ($esEdicion) {
+                $sqlUpdate = "UPDATE LIBRO
+                              SET TITULO = ?, ID_CATEGORIA = ?, ID_EDITORIAL = ?, ISBN = ?,
+                                  ANIO_PUBLICACION = ?, EDICION = ?, NUMERO_PAGINAS = ?, RUTA_PORTADA = ?,
+                                  ESTADO = ?, DESCRIPCION = ?
+                              WHERE ID_LIBRO = ?";
+                $stmtUpd = mysqli_prepare($conexion, $sqlUpdate);
+                if ($stmtUpd) {
+                    mysqli_stmt_bind_param($stmtUpd, "siisisisssi", $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal, $idLibro);
+                    if (mysqli_stmt_execute($stmtUpd)) {
+                        $okOperacion = true;
+                    } else {
+                        $errores[] = 'No se pudo actualizar el libro: ' . mysqli_error($conexion);
+                    }
+                    mysqli_stmt_close($stmtUpd);
                 }
-                mysqli_stmt_close($stmtUpd);
+
+                if ($okOperacion) {
+                    $stmtDelAut = mysqli_prepare($conexion, "DELETE FROM LIBRO_AUTOR WHERE ID_LIBRO = ?");
+                    if ($stmtDelAut) {
+                        mysqli_stmt_bind_param($stmtDelAut, "i", $idLibro);
+                        $okOperacion = mysqli_stmt_execute($stmtDelAut);
+                        mysqli_stmt_close($stmtDelAut);
+                    } else {
+                        $okOperacion = false;
+                    }
+                }
+            } else {
+                // Generar clave automática LIB0001, LIB0002...
+                $siguienteNum = 1;
+                $resMax = mysqli_query($conexion, "SELECT COALESCE(MAX(ID_LIBRO), 0) + 1 AS SIGUIENTE FROM LIBRO");
+                if ($resMax) {
+                    $rowMax = mysqli_fetch_assoc($resMax);
+                    $siguienteNum = (int)($rowMax['SIGUIENTE'] ?? 1);
+                    mysqli_free_result($resMax);
+                }
+                $claveGenerada = 'LIB' . str_pad((string)$siguienteNum, 4, '0', STR_PAD_LEFT);
+
+                $sqlInsert = "INSERT INTO LIBRO
+                                (CLAVE_LIBRO, TITULO, ID_CATEGORIA, ID_EDITORIAL, ISBN,
+                                 ANIO_PUBLICACION, EDICION, NUMERO_PAGINAS, RUTA_PORTADA, ESTADO, DESCRIPCION)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                $stmtIns = mysqli_prepare($conexion, $sqlInsert);
+                if ($stmtIns) {
+                    mysqli_stmt_bind_param($stmtIns, "ssiisisisss", $claveGenerada, $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal);
+                    if (mysqli_stmt_execute($stmtIns)) {
+                        $idLibro = (int)mysqli_insert_id($conexion);
+                        $okOperacion = ($idLibro > 0);
+                    } else {
+                        $errores[] = 'No se pudo registrar el libro: ' . mysqli_error($conexion);
+                    }
+                    mysqli_stmt_close($stmtIns);
+                }
             }
 
-            if ($okOperacion) {
-                $stmtDelAut = mysqli_prepare($conexion, "DELETE FROM LIBRO_AUTOR WHERE ID_LIBRO = ?");
-                if ($stmtDelAut) {
-                    mysqli_stmt_bind_param($stmtDelAut, "i", $idLibro);
-                    $okOperacion = mysqli_stmt_execute($stmtDelAut);
-                    mysqli_stmt_close($stmtDelAut);
+            // Guardar autores seleccionados en LIBRO_AUTOR
+            if ($okOperacion && $idLibro > 0) {
+                $stmtRel = mysqli_prepare($conexion, "INSERT INTO LIBRO_AUTOR (ID_LIBRO, ID_AUTOR) VALUES (?, ?)");
+                if ($stmtRel) {
+                    foreach ($autoresSeleccionados as $idAutorSel) {
+                        mysqli_stmt_bind_param($stmtRel, "ii", $idLibro, $idAutorSel);
+                        if (!mysqli_stmt_execute($stmtRel)) {
+                            $okOperacion = false;
+                            $errores[] = 'No se pudo asignar el autor al libro.';
+                            break;
+                        }
+                    }
+                    mysqli_stmt_close($stmtRel);
                 } else {
                     $okOperacion = false;
                 }
             }
-        } else {
-            // Generar clave automática LIB0001, LIB0002...
-            $siguienteNum = 1;
-            $resMax = mysqli_query($conexion, "SELECT COALESCE(MAX(ID_LIBRO), 0) + 1 AS SIGUIENTE FROM LIBRO");
-            if ($resMax) {
-                $rowMax = mysqli_fetch_assoc($resMax);
-                $siguienteNum = (int)($rowMax['SIGUIENTE'] ?? 1);
-                mysqli_free_result($resMax);
-            }
-            $claveGenerada = 'LIB' . str_pad((string)$siguienteNum, 4, '0', STR_PAD_LEFT);
-
-            $sqlInsert = "INSERT INTO LIBRO
-                            (CLAVE_LIBRO, TITULO, ID_CATEGORIA, ID_EDITORIAL, ISBN,
-                             ANIO_PUBLICACION, EDICION, NUM_PAGINAS, PORTADA, ESTADO, DESCRIPCION)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            $stmtIns = mysqli_prepare($conexion, $sqlInsert);
-            if ($stmtIns) {
-                mysqli_stmt_bind_param($stmtIns, "ssiisisisss", $claveGenerada, $datos['TITULO'], $idCat, $idEd, $isbnVal, $anioVal, $edicionVal, $paginasVal, $portadaVal, $datos['ESTADO'], $descVal);
-                if (mysqli_stmt_execute($stmtIns)) {
-                    $idLibro = (int)mysqli_insert_id($conexion);
-                    $okOperacion = ($idLibro > 0);
-                } else {
-                    $errores[] = 'No se pudo registrar el libro: ' . mysqli_error($conexion);
-                }
-                mysqli_stmt_close($stmtIns);
-            }
-        }
-
-        // Guardar autores seleccionados en LIBRO_AUTOR
-        if ($okOperacion && $idLibro > 0) {
-            $stmtRel = mysqli_prepare($conexion, "INSERT INTO LIBRO_AUTOR (ID_LIBRO, ID_AUTOR) VALUES (?, ?)");
-            if ($stmtRel) {
-                foreach ($autoresSeleccionados as $idAutorSel) {
-                    mysqli_stmt_bind_param($stmtRel, "ii", $idLibro, $idAutorSel);
-                    if (!mysqli_stmt_execute($stmtRel)) {
-                        $okOperacion = false;
-                        $errores[] = 'No se pudo asignar el autor al libro.';
-                        break;
-                    }
-                }
-                mysqli_stmt_close($stmtRel);
-            } else {
-                $okOperacion = false;
-            }
+        } catch (Throwable $e) {
+            $okOperacion = false;
+            $errores[] = 'Error en base de datos: ' . $e->getMessage();
         }
 
         if ($okOperacion) {
