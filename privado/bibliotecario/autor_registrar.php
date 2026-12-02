@@ -27,6 +27,25 @@ $nacionalidad = '';
 $estado = 'ACTIVO';
 $errores = [];
 
+// Cargar nacionalidades ya registradas en la base de datos
+$nacionalidadesBd = [];
+$resNac = mysqli_query(
+    $conexion,
+    "SELECT DISTINCT TRIM(NACIONALIDAD) AS NACIONALIDAD
+     FROM AUTOR
+     WHERE NACIONALIDAD IS NOT NULL AND TRIM(NACIONALIDAD) <> ''
+     ORDER BY TRIM(NACIONALIDAD) ASC"
+);
+if ($resNac) {
+    while ($filaNac = mysqli_fetch_assoc($resNac)) {
+        $nacLimpia = trim((string)($filaNac['NACIONALIDAD'] ?? ''));
+        if ($nacLimpia !== '' && !in_array($nacLimpia, $nacionalidadesBd, true)) {
+            $nacionalidadesBd[] = $nacLimpia;
+        }
+    }
+    mysqli_free_result($resNac);
+}
+
 if ($esEdicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $sqlConsulta = "SELECT CLAVE_AUTOR, NOMBRE_COMPLETO, NACIONALIDAD, ESTADO FROM AUTOR WHERE ID_AUTOR = ? LIMIT 1";
     $stmtConsulta = mysqli_prepare($conexion, $sqlConsulta);
@@ -43,7 +62,7 @@ if ($esEdicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         if ($fila) {
             $claveAutor = (string)($fila['CLAVE_AUTOR'] ?? '');
             $nombreCompleto = (string)($fila['NOMBRE_COMPLETO'] ?? '');
-            $nacionalidad = (string)($fila['NACIONALIDAD'] ?? '');
+            $nacionalidad = trim((string)($fila['NACIONALIDAD'] ?? ''));
             $estado = (string)($fila['ESTADO'] ?? 'ACTIVO');
         } else {
             header('Location: autores.php');
@@ -168,6 +187,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+}
+
+if ($nacionalidad !== '' && !in_array($nacionalidad, $nacionalidadesBd, true)) {
+    array_unshift($nacionalidadesBd, $nacionalidad);
 }
 ?>
 <!DOCTYPE html>
@@ -347,9 +370,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="col-12 col-md-6">
                             <label for="nacionalidad" class="form-label small fw-bold">Nacionalidad</label>
-                            <input type="text" name="nacionalidad" id="nacionalidad" class="form-control"
-                                   maxlength="80" autocomplete="off"
-                                   value="<?= htmlspecialchars($nacionalidad, ENT_QUOTES, 'UTF-8') ?>">
+                            <select name="nacionalidad" id="nacionalidad" class="form-select">
+                                <option value="">Selecciona una opción</option>
+                                <?php foreach ($nacionalidadesBd as $nacOp): ?>
+                                    <option value="<?= htmlspecialchars($nacOp, ENT_QUOTES, 'UTF-8') ?>"
+                                        <?= $nacionalidad === $nacOp ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($nacOp, ENT_QUOTES, 'UTF-8') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
 
                         <div class="col-12 col-md-6">

@@ -1,7 +1,8 @@
 <?php
 session_start();
 
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'ADMINISTRADOR') {
+$rolSesion = strtoupper(trim((string)($_SESSION['rol'] ?? '')));
+if (empty($_SESSION['admin_id']) || !in_array($rolSesion, ['ADMINISTRADOR', 'BIBLIOTECARIO'], true)) {
     header('Location: ../login.php?error=acceso_denegado');
     exit;
 }
@@ -16,36 +17,20 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 mysqli_set_charset($conexion, 'utf8mb4');
 
 $nombreUsuario = (string)($_SESSION['admin_nombre'] ?? 'Administrador');
-$rolEtiqueta = strtolower((string)($_SESSION['rol'] ?? 'administrador'));
+$rolEtiqueta = strtolower($rolSesion);
 $paginaActual = 'mensajes_contacto';
 
-$sqlCrearTabla = "CREATE TABLE IF NOT EXISTS mensajes_contacto (
+$sqlCrearTabla = "CREATE TABLE IF NOT EXISTS MENSAJE_CONTACTO (
     ID_MENSAJE INT AUTO_INCREMENT PRIMARY KEY,
-    NOMBRE_REMITENTE VARCHAR(120) NOT NULL,
+    ID_USUARIO INT NULL,
+    NOMBRE_REMITENTE VARCHAR(150) NOT NULL,
     CORREO_REMITENTE VARCHAR(150) NOT NULL,
-    TELEFONO_REMITENTE VARCHAR(40) DEFAULT '',
     ASUNTO VARCHAR(180) NOT NULL,
     MENSAJE TEXT NOT NULL,
     ESTADO VARCHAR(25) NOT NULL DEFAULT 'NO_LEIDO',
-    CREADO_EN DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    FECHA_ENVIO DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 mysqli_query($conexion, $sqlCrearTabla);
-
-$resConteo = mysqli_query($conexion, "SELECT COUNT(*) AS total FROM mensajes_contacto");
-$totalFilas = 0;
-if ($resConteo) {
-    $filaConteo = mysqli_fetch_assoc($resConteo);
-    $totalFilas = (int)($filaConteo['total'] ?? 0);
-    mysqli_free_result($resConteo);
-}
-
-if ($totalFilas === 0) {
-    $sqlSeed = "INSERT INTO mensajes_contacto (NOMBRE_REMITENTE, CORREO_REMITENTE, TELEFONO_REMITENTE, ASUNTO, MENSAJE, ESTADO, CREADO_EN) VALUES
-        ('María Elena Soto', 'maria.soto@ejemplo.com', '771 234 5678', 'Horarios y credencial de préstamo', 'Hola, buen día. Quisiera saber qué documentos necesito para tramitar mi credencial de lectora y cuál es el horario de atención entre semana.', 'NO_LEIDO', NOW() - INTERVAL 2 HOUR),
-        ('Ricardo Mendoza Cruz', 'rmendoza@ejemplo.com', '', 'Donación de libros infantiles', 'Buenas tardes, contamos con una colección de cuentos infantiles en buen estado y nos gustaría saber si la biblioteca recibe donaciones.', 'LEIDO', NOW() - INTERVAL 1 DAY),
-        ('Sofía Hernández', 'sofia.hdz@ejemplo.com', '771 987 6543', 'Taller de lectura en sábado', '¿Habrá actividades o talleres de lectura abiertos al público este fin de semana?', 'RESPONDIDO', NOW() - INTERVAL 3 DAY)";
-    mysqli_query($conexion, $sqlSeed);
-}
 
 $aviso = '';
 $tipoAviso = 'success';
@@ -56,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($idMensaje > 0) {
         if ($accion === 'marcar_leido') {
-            $stmt = mysqli_prepare($conexion, "UPDATE mensajes_contacto SET ESTADO = 'LEIDO' WHERE ID_MENSAJE = ?");
+            $stmt = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'LEIDO' WHERE ID_MENSAJE = ?");
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, "i", $idMensaje);
                 mysqli_stmt_execute($stmt);
@@ -64,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $aviso = 'El mensaje se marcó como leído.';
             }
         } elseif ($accion === 'marcar_respondido') {
-            $stmt = mysqli_prepare($conexion, "UPDATE mensajes_contacto SET ESTADO = 'RESPONDIDO' WHERE ID_MENSAJE = ?");
+            $stmt = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'RESPONDIDO' WHERE ID_MENSAJE = ?");
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, "i", $idMensaje);
                 mysqli_stmt_execute($stmt);
@@ -72,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $aviso = 'El mensaje se marcó como respondido.';
             }
         } elseif ($accion === 'marcar_no_leido') {
-            $stmt = mysqli_prepare($conexion, "UPDATE mensajes_contacto SET ESTADO = 'NO_LEIDO' WHERE ID_MENSAJE = ?");
+            $stmt = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'NO_LEIDO' WHERE ID_MENSAJE = ?");
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, "i", $idMensaje);
                 mysqli_stmt_execute($stmt);
@@ -80,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $aviso = 'El mensaje se marcó como no leído.';
             }
         } elseif ($accion === 'eliminar') {
-            $stmt = mysqli_prepare($conexion, "DELETE FROM mensajes_contacto WHERE ID_MENSAJE = ?");
+            $stmt = mysqli_prepare($conexion, "DELETE FROM MENSAJE_CONTACTO WHERE ID_MENSAJE = ?");
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, "i", $idMensaje);
                 mysqli_stmt_execute($stmt);
@@ -102,14 +87,14 @@ $busqueda = trim((string)($_GET['q'] ?? ''));
 $verId = isset($_GET['ver']) ? (int)$_GET['ver'] : 0;
 
 if ($verId > 0) {
-    $stmtVer = mysqli_prepare($conexion, "SELECT ESTADO FROM mensajes_contacto WHERE ID_MENSAJE = ? LIMIT 1");
+    $stmtVer = mysqli_prepare($conexion, "SELECT ESTADO FROM MENSAJE_CONTACTO WHERE ID_MENSAJE = ? LIMIT 1");
     if ($stmtVer) {
         mysqli_stmt_bind_param($stmtVer, "i", $verId);
         mysqli_stmt_execute($stmtVer);
         $resVer = mysqli_stmt_get_result($stmtVer);
         if ($resVer && ($filaVer = mysqli_fetch_assoc($resVer))) {
-            if (($filaVer['ESTADO'] ?? '') === 'NO_LEIDO') {
-                $stmtAuto = mysqli_prepare($conexion, "UPDATE mensajes_contacto SET ESTADO = 'LEIDO' WHERE ID_MENSAJE = ?");
+            if (strtoupper((string)($filaVer['ESTADO'] ?? '')) === 'NO_LEIDO') {
+                $stmtAuto = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'LEIDO' WHERE ID_MENSAJE = ?");
                 if ($stmtAuto) {
                     mysqli_stmt_bind_param($stmtAuto, "i", $verId);
                     mysqli_stmt_execute($stmtAuto);
@@ -123,7 +108,7 @@ if ($verId > 0) {
 }
 
 $contadores = ['TODOS' => 0, 'NO_LEIDO' => 0, 'LEIDO' => 0, 'RESPONDIDO' => 0];
-$resStats = mysqli_query($conexion, "SELECT ESTADO, COUNT(*) AS cnt FROM mensajes_contacto GROUP BY ESTADO");
+$resStats = mysqli_query($conexion, "SELECT ESTADO, COUNT(*) AS cnt FROM MENSAJE_CONTACTO GROUP BY ESTADO");
 if ($resStats) {
     while ($st = mysqli_fetch_assoc($resStats)) {
         $estKey = strtoupper((string)($st['ESTADO'] ?? ''));
@@ -136,8 +121,8 @@ if ($resStats) {
     mysqli_free_result($resStats);
 }
 
-$sqlLista = "SELECT ID_MENSAJE, NOMBRE_REMITENTE, CORREO_REMITENTE, TELEFONO_REMITENTE, ASUNTO, MENSAJE, ESTADO, CREADO_EN
-             FROM mensajes_contacto WHERE 1=1";
+$sqlLista = "SELECT ID_MENSAJE, NOMBRE_REMITENTE, CORREO_REMITENTE, ASUNTO, MENSAJE, ESTADO, FECHA_ENVIO
+             FROM MENSAJE_CONTACTO WHERE 1=1";
 $params = [];
 $types = '';
 
@@ -157,7 +142,7 @@ if ($busqueda !== '') {
     $types .= 'ssss';
 }
 
-$sqlLista .= " ORDER BY CREADO_EN DESC, ID_MENSAJE DESC";
+$sqlLista .= " ORDER BY FECHA_ENVIO DESC, ID_MENSAJE DESC";
 
 $mensajes = [];
 $stmtLista = mysqli_prepare($conexion, $sqlLista);
@@ -185,7 +170,7 @@ if ($verId > 0) {
         }
     }
     if ($mensajeDetalle === null) {
-        $stmtOne = mysqli_prepare($conexion, "SELECT ID_MENSAJE, NOMBRE_REMITENTE, CORREO_REMITENTE, TELEFONO_REMITENTE, ASUNTO, MENSAJE, ESTADO, CREADO_EN FROM mensajes_contacto WHERE ID_MENSAJE = ? LIMIT 1");
+        $stmtOne = mysqli_prepare($conexion, "SELECT ID_MENSAJE, NOMBRE_REMITENTE, CORREO_REMITENTE, ASUNTO, MENSAJE, ESTADO, FECHA_ENVIO FROM MENSAJE_CONTACTO WHERE ID_MENSAJE = ? LIMIT 1");
         if ($stmtOne) {
             mysqli_stmt_bind_param($stmtOne, "i", $verId);
             mysqli_stmt_execute($stmtOne);
@@ -511,10 +496,7 @@ function etiquetaEstado(string $estado): array {
                             <div class="meta-bd">
                                 De: <strong><?= htmlspecialchars((string)$mensajeDetalle['NOMBRE_REMITENTE'], ENT_QUOTES, 'UTF-8') ?></strong>
                                 · <?= htmlspecialchars((string)$mensajeDetalle['CORREO_REMITENTE'], ENT_QUOTES, 'UTF-8') ?>
-                                <?php if (!empty($mensajeDetalle['TELEFONO_REMITENTE'])): ?>
-                                    · Tel: <?= htmlspecialchars((string)$mensajeDetalle['TELEFONO_REMITENTE'], ENT_QUOTES, 'UTF-8') ?>
-                                <?php endif; ?>
-                                · <?= htmlspecialchars((string)$mensajeDetalle['CREADO_EN'], ENT_QUOTES, 'UTF-8') ?>
+                                · <?= htmlspecialchars((string)$mensajeDetalle['FECHA_ENVIO'], ENT_QUOTES, 'UTF-8') ?>
                             </div>
                         </div>
                         <span class="badge-estado" style="background-color: <?= $bgEst ?>; color: <?= $fgEst ?>;">
@@ -581,7 +563,7 @@ function etiquetaEstado(string $estado): array {
                                 <div class="meta-bd">
                                     <strong><?= htmlspecialchars((string)$msg['NOMBRE_REMITENTE'], ENT_QUOTES, 'UTF-8') ?></strong>
                                     · <?= htmlspecialchars((string)$msg['CORREO_REMITENTE'], ENT_QUOTES, 'UTF-8') ?>
-                                    · <?= htmlspecialchars((string)$msg['CREADO_EN'], ENT_QUOTES, 'UTF-8') ?>
+                                    · <?= htmlspecialchars((string)$msg['FECHA_ENVIO'], ENT_QUOTES, 'UTF-8') ?>
                                 </div>
                             </div>
                             <span class="badge-estado" style="background-color: <?= $bgEst ?>; color: <?= $fgEst ?>;">

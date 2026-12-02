@@ -19,10 +19,20 @@ $nombreUsuario = (string)($_SESSION['admin_nombre'] ?? 'Administrador');
 $rolEtiqueta = strtolower((string)($_SESSION['rol'] ?? 'administrador'));
 $paginaActual = 'catalogo_supervision';
 
+$busqueda = trim((string)($_GET['buscar'] ?? ''));
+$filtroEstado = strtoupper(trim((string)($_GET['estado'] ?? '')));
+if (!in_array($filtroEstado, ['', 'ACTIVO', 'BAJA'], true)) {
+    $filtroEstado = '';
+}
+
 $mensajeError = '';
 $libros = [];
+$totalRegistros = 0;
+$porPagina = 8;
+$pagina = max(1, (int)($_GET['pagina'] ?? 1));
+$totalPaginas = 1;
 
-$sql = "SELECT
+$baseSubquery = "SELECT
             l.ID_LIBRO,
             COALESCE(NULLIF(TRIM(l.CLAVE_LIBRO), ''), CONCAT('LIB', LPAD(l.ID_LIBRO, 4, '0'))) AS CLAVE_LIBRO,
             l.TITULO,
@@ -33,12 +43,66 @@ $sql = "SELECT
         LEFT JOIN categoria c ON l.ID_CATEGORIA = c.ID_CATEGORIA
         LEFT JOIN libro_autor la ON l.ID_LIBRO = la.ID_LIBRO
         LEFT JOIN autor a ON la.ID_AUTOR = a.ID_AUTOR
-        GROUP BY l.ID_LIBRO, l.CLAVE_LIBRO, l.TITULO, c.NOMBRE_CATEGORIA
-        ORDER BY l.ID_LIBRO ASC";
+        GROUP BY l.ID_LIBRO, l.CLAVE_LIBRO, l.TITULO, c.NOMBRE_CATEGORIA";
+
+$whereExterno = " WHERE 1=1";
+$tiposFiltro = "";
+$paramsFiltro = [];
+
+if ($busqueda !== '') {
+    $whereExterno .= " AND (
+        t.CLAVE_LIBRO LIKE ? OR
+        t.TITULO LIKE ? OR
+        t.AUTORES LIKE ? OR
+        t.NOMBRE_CATEGORIA LIKE ? OR
+        t.ESTADO LIKE ?
+    )";
+    $like = '%' . $busqueda . '%';
+    $tiposFiltro .= "sssss";
+    array_push($paramsFiltro, $like, $like, $like, $like, $like);
+}
+
+if ($filtroEstado !== '') {
+    $whereExterno .= " AND t.ESTADO = ?";
+    $tiposFiltro .= "s";
+    $paramsFiltro[] = $filtroEstado;
+}
 
 try {
+    $sqlCount = "SELECT COUNT(*) AS total FROM (" . $baseSubquery . ") AS t" . $whereExterno;
+    $stmtCount = mysqli_prepare($conexion, $sqlCount);
+    if ($stmtCount) {
+        if ($tiposFiltro !== "") {
+            mysqli_stmt_bind_param($stmtCount, $tiposFiltro, ...$paramsFiltro);
+        }
+        mysqli_stmt_execute($stmtCount);
+        $resCount = mysqli_stmt_get_result($stmtCount);
+        if ($resCount && ($filaCount = mysqli_fetch_assoc($resCount))) {
+            $totalRegistros = (int)($filaCount['total'] ?? 0);
+            mysqli_free_result($resCount);
+        }
+        mysqli_stmt_close($stmtCount);
+    } else {
+        $mensajeError = 'No se pudo consultar el catálogo de libros.';
+    }
+
+    $totalPaginas = max(1, (int)ceil($totalRegistros / $porPagina));
+    if ($pagina > $totalPaginas) {
+        $pagina = $totalPaginas;
+    }
+    $offset = ($pagina - 1) * $porPagina;
+
+    $sql = "SELECT t.ID_LIBRO, t.CLAVE_LIBRO, t.TITULO, t.AUTORES, t.NOMBRE_CATEGORIA, t.ESTADO
+            FROM (" . $baseSubquery . ") AS t" . $whereExterno . "
+            ORDER BY t.ID_LIBRO ASC
+            LIMIT ? OFFSET ?";
+
+    $tiposSelect = $tiposFiltro . "ii";
+    $paramsSelect = array_merge($paramsFiltro, [$porPagina, $offset]);
+
     $stmt = mysqli_prepare($conexion, $sql);
     if ($stmt) {
+        mysqli_stmt_bind_param($stmt, $tiposSelect, ...$paramsSelect);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
         if ($res) {
@@ -48,11 +112,22 @@ try {
             mysqli_free_result($res);
         }
         mysqli_stmt_close($stmt);
-    } else {
+    } elseif ($mensajeError === '') {
         $mensajeError = 'No se pudo consultar el catálogo de libros.';
     }
 } catch (mysqli_sql_exception $e) {
     $mensajeError = 'Revisa las tablas libro / categoria / libro_autor / autor: ' . $e->getMessage();
+}
+
+function construirUrlPaginacion(int $numPagina, string $busqueda, string $filtroEstado): string {
+    $params = ['pagina' => $numPagina];
+    if ($busqueda !== '') {
+        $params['buscar'] = $busqueda;
+    }
+    if ($filtroEstado !== '') {
+        $params['estado'] = $filtroEstado;
+    }
+    return 'catalogo_supervision.php?' . http_build_query($params);
 }
 ?>
 <!DOCTYPE html>
@@ -188,6 +263,36 @@ try {
             background-color: #56100c;
             color: #ffffff;
         }
+        .btn-crema-pag {
+            background-color: #f3e8cf;
+            color: #2c241e;
+            border: 1px solid #e2d5bc;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-crema-pag:hover {
+            background-color: #e6d7b5;
+            color: #2c241e;
+        }
+        .btn-vino-pag {
+            background-color: #721712;
+            color: #ffffff;
+            border: 1px solid #721712;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-vino-pag:hover {
+            background-color: #56100c;
+            color: #ffffff;
+        }
         .filter-card {
             background-color: #f3e8cf;
             border-radius: 8px;
@@ -320,6 +425,7 @@ try {
                             id="buscar"
                             name="buscar"
                             class="filter-input"
+                            value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>"
                             placeholder="Ej. LIB260001, El eco de la sierra, autor o categoría..."
                             autocomplete="off"
                         >
@@ -327,9 +433,9 @@ try {
                     <div class="col-md-3">
                         <label for="estado" class="filter-label">Estado</label>
                         <select id="estado" name="estado" class="filter-select">
-                            <option value="">Todos</option>
-                            <option value="ACTIVO">Activo</option>
-                            <option value="BAJA">Baja</option>
+                            <option value="" <?= $filtroEstado === '' ? 'selected' : '' ?>>Todos</option>
+                            <option value="ACTIVO" <?= $filtroEstado === 'ACTIVO' ? 'selected' : '' ?>>Activo</option>
+                            <option value="BAJA" <?= $filtroEstado === 'BAJA' ? 'selected' : '' ?>>Baja</option>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -339,6 +445,15 @@ try {
             </form>
 
             <div class="table-card">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <span class="small text-muted">
+                        Mostrando <?= count($libros) ?> de <?= $totalRegistros ?> libro<?= $totalRegistros === 1 ? '' : 's' ?>
+                    </span>
+                    <span class="small text-muted">
+                        Página <?= $pagina ?> de <?= $totalPaginas ?>
+                    </span>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-bd" id="tablaLibros">
                         <thead>
@@ -383,6 +498,32 @@ try {
                         </tbody>
                     </table>
                 </div>
+
+                <?php if ($totalPaginas > 1): ?>
+                    <nav aria-label="Paginación del catálogo" class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small text-muted">
+                            Página <?= $pagina ?> de <?= $totalPaginas ?>
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if ($pagina > 1): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina - 1, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPaginas; $p++): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($p, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="<?= $p === $pagina ? 'btn-vino-pag' : 'btn-crema-pag' ?>">
+                                    <?= $p ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($pagina < $totalPaginas): ?>
+                                <a href="<?= htmlspecialchars(construirUrlPaginacion($pagina + 1, $busqueda, $filtroEstado), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-crema-pag">Siguiente</a>
+                            <?php endif; ?>
+                        </div>
+                    </nav>
+                <?php endif; ?>
             </div>
         </main>
     </div>

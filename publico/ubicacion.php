@@ -1,21 +1,93 @@
 <?php
-// Datos de ubicación de la Biblioteca Pública Regional
+session_start();
+
+require_once __DIR__ . '/../config/conexion.php';
+
+if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+    http_response_code(500);
+    exit('Error de conexión con la base de datos.');
+}
+
+mysqli_set_charset($conexion, 'utf8mb4');
+
 $nombreBiblioteca = 'Biblioteca Pública Regional';
 $subtituloBiblioteca = 'Lic. Benito Pablo Juárez García';
 $direccion = 'Avenida Nuevo León 144';
 $codigoPostal = 'C.P. 43000';
 $ciudadEstado = 'Huejutla de Reyes, Hidalgo';
+$telefono = '';
+$correo = '';
+$redesSociales = '';
 $latitud = 21.142934799194336;
 $longitud = -98.41561889648438;
+$enlaceMapaAdmin = '';
 
-$urlMapaExterno = 'https://www.bing.com/maps/directions?name=Biblioteca+P%C3%BAblica+Regional&ismp=1&FORM=MPSRPL&style=r&rtp=%7Epos.'
-    . $latitud . '_' . $longitud
-    . '_Avenida%2520Nuevo%2520Le%25C3%25B3n%2520144%252C%252043000%2520Huejutla%2520de%2520Reyes%252C%2520Hidalgo_Biblioteca%2520P%25C3%25BAblica%2520Regional_ypid%3AYN9FC990D937087E8F&cp='
-    . $latitud . '%7E' . $longitud . '&lvl=18';
+$stmtPub = mysqli_prepare(
+    $conexion,
+    "SELECT TITULO, SUBTITULO, CUERPO, NOMBRE_BIBLIOTECA, DIRECCION, MUNICIPIO_ESTADO, TELEFONO, CORREO, ENLACE_MAPA, REDES_SOCIALES
+     FROM contenido_institucional
+     WHERE CLAVE_SECCION = 'ubicacion' AND ESTADO_PUBLICACION = 'PUBLICADO'
+     LIMIT 1"
+);
+if ($stmtPub) {
+    mysqli_stmt_execute($stmtPub);
+    $resPub = mysqli_stmt_get_result($stmtPub);
+    if ($resPub && ($fila = mysqli_fetch_assoc($resPub))) {
+        $nomDb = trim((string)($fila['NOMBRE_BIBLIOTECA'] ?? ''));
+        $subDb = trim((string)($fila['SUBTITULO'] ?? ''));
+        $dirDb = trim((string)($fila['DIRECCION'] ?? ''));
+        $munDb = trim((string)($fila['MUNICIPIO_ESTADO'] ?? ''));
+        $telDb = trim((string)($fila['TELEFONO'] ?? ''));
+        $corDb = trim((string)($fila['CORREO'] ?? ''));
+        $mapDb = trim((string)($fila['ENLACE_MAPA'] ?? ''));
+        $redDb = trim((string)($fila['REDES_SOCIALES'] ?? ''));
+
+        if ($nomDb !== '') {
+            $nombreBiblioteca = $nomDb;
+        }
+        if ($subDb !== '' && stripos($subDb, 'Ubicación, medios de contacto') === false) {
+            $subtituloBiblioteca = $subDb;
+        }
+        if ($dirDb !== '') {
+            if (preg_match('/\b(C\.?P\.?\s*\d{5})\b/i', $dirDb, $coincidenciaCp)) {
+                $codigoPostal = strtoupper(str_replace(' ', '', $coincidenciaCp[1]));
+                $codigoPostal = preg_replace('/^CP/i', 'C.P. ', $codigoPostal);
+                $direccion = trim(preg_replace('/,?\s*\bC\.?P\.?\s*\d{5}\b/i', '', $dirDb));
+            } else {
+                $direccion = $dirDb;
+            }
+        }
+        if ($munDb !== '') {
+            $ciudadEstado = $munDb;
+        }
+        $telefono = $telDb;
+        $correo = $corDb;
+        $enlaceMapaAdmin = $mapDb;
+        $redesSociales = $redDb;
+
+        if ($mapDb !== '' && preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/', $mapDb, $coords)) {
+            $latCandidata = (float)$coords[1];
+            $lngCandidata = (float)$coords[2];
+            if ($latCandidata >= -90 && $latCandidata <= 90 && $lngCandidata >= -180 && $lngCandidata <= 180) {
+                $latitud = $latCandidata;
+                $longitud = $lngCandidata;
+            }
+        }
+    }
+    mysqli_free_result($resPub);
+    mysqli_stmt_close($stmtPub);
+}
+
+$urlMapaExterno = (preg_match('#^https?://#i', $enlaceMapaAdmin))
+    ? $enlaceMapaAdmin
+    : 'https://www.bing.com/maps/directions?name=Biblioteca+P%C3%BAblica+Regional&ismp=1&FORM=MPSRPL&style=r&rtp=%7Epos.'
+        . $latitud . '_' . $longitud
+        . '_Avenida%2520Nuevo%2520Le%25C3%25B3n%2520144%252C%252043000%2520Huejutla%2520de%2520Reyes%252C%2520Hidalgo_Biblioteca%2520P%C3%BAblica%2520Regional_ypid%3AYN9FC990D937087E8F&cp='
+        . $latitud . '%7E' . $longitud . '&lvl=18';
 
 $latJson = json_encode($latitud);
 $lngJson = json_encode($longitud);
-$nombreEsc = htmlspecialchars($nombreBiblioteca . ' ' . $subtituloBiblioteca, ENT_QUOTES, 'UTF-8');
+$nombreEsc = htmlspecialchars(trim($nombreBiblioteca . ' ' . $subtituloBiblioteca), ENT_QUOTES, 'UTF-8');
 $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -93,7 +165,6 @@ $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8
 </head>
 <body>
 
-    <!-- Encabezado -->
     <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
             <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
@@ -145,7 +216,7 @@ $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8
         <div class="mb-4">
             <h1 class="fw-bold mt-1 mb-1">Ubicación</h1>
             <p class="text-muted mb-0">
-                Visita la <?= htmlspecialchars($nombreBiblioteca . ' ' . $subtituloBiblioteca, ENT_QUOTES, 'UTF-8') ?>.
+                Visita la <?= htmlspecialchars(trim($nombreBiblioteca . ' ' . $subtituloBiblioteca), ENT_QUOTES, 'UTF-8') ?>.
             </p>
         </div>
 
@@ -165,6 +236,18 @@ $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8
                     <p class="small text-muted mb-1"><?= htmlspecialchars($codigoPostal, ENT_QUOTES, 'UTF-8') ?></p>
                     <p class="small text-muted mb-3"><?= htmlspecialchars($ciudadEstado, ENT_QUOTES, 'UTF-8') ?></p>
 
+                    <?php if ($telefono !== ''): ?>
+                        <p class="small text-muted mb-1">Tel: <?= htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') ?></p>
+                    <?php endif; ?>
+
+                    <?php if ($correo !== ''): ?>
+                        <p class="small text-muted mb-1">Correo: <?= htmlspecialchars($correo, ENT_QUOTES, 'UTF-8') ?></p>
+                    <?php endif; ?>
+
+                    <?php if ($redesSociales !== ''): ?>
+                        <p class="small text-muted mb-3"><?= nl2br(htmlspecialchars($redesSociales, ENT_QUOTES, 'UTF-8')) ?></p>
+                    <?php endif; ?>
+
                     <a href="<?= htmlspecialchars($urlMapaExterno, ENT_QUOTES, 'UTF-8') ?>"
                        target="_blank"
                        rel="noopener noreferrer"
@@ -180,15 +263,14 @@ $dirEsc = htmlspecialchars($direccion . ', ' . $ciudadEstado, ENT_QUOTES, 'UTF-8
         </div>
     </main>
 
-    <!-- Pie de página -->
     <footer class="footer-bd py-5 mt-5">
         <div class="container">
             <div class="row g-4">
                 <div class="col-12 col-lg-4">
                     <h5 class="fw-bold mb-2">BiblioDesk</h5>
                     <p class="small mb-1 text-light">Un espacio para descubrir.</p>
-                    <p class="small mb-1 text-light">Biblioteca Pública Regional</p>
-                    <p class="small mb-3 text-light">Lic. Benito Pablo Juárez García</p>
+                    <p class="small mb-1 text-light"><?= htmlspecialchars($nombreBiblioteca, ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="small mb-3 text-light"><?= htmlspecialchars($subtituloBiblioteca, ENT_QUOTES, 'UTF-8') ?></p>
                     <p class="small mb-0" style="color: #cbbba6; font-size: 0.78rem;">
                         &copy; 2026 BiblioDesk · Proyecto académico UTHH
                     </p>

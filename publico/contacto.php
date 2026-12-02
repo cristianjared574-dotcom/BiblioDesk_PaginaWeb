@@ -1,29 +1,73 @@
 <?php
+session_start();
+
 require_once __DIR__ . '/../config/conexion.php';
 
-$nombre = '';
-$correo = '';
-$asunto = 'Consulta de catálogo y disponibilidad';
+if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
+    http_response_code(500);
+    exit('Error de conexión con la base de datos.');
+}
+
+mysqli_set_charset($conexion, 'utf8mb4');
+
+$nombreRemitente = trim((string)($_SESSION['usuario_nombre'] ?? ''));
+$correoRemitente = trim((string)($_SESSION['usuario_correo'] ?? ''));
+$asunto = '';
 $mensaje = '';
-$error = '';
-$enviado = false;
+$errores = [];
+$enviado = (isset($_GET['enviado']) && $_GET['enviado'] === '1');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nombre = trim($_POST['nombre'] ?? '');
-    $correo = trim($_POST['correo'] ?? '');
-    $asunto = trim($_POST['asunto'] ?? 'Consulta de catálogo y disponibilidad');
-    $mensaje = trim($_POST['mensaje'] ?? '');
+    $nombreRemitente = trim((string)($_POST['nombre'] ?? ''));
+    $correoRemitente = trim((string)($_POST['correo'] ?? ''));
+    $asunto = trim((string)($_POST['asunto'] ?? ''));
+    $mensaje = trim((string)($_POST['mensaje'] ?? ''));
 
-    if ($nombre === '' || $correo === '' || $mensaje === '') {
-        $error = 'Por favor completa todos los campos obligatorios (*).';
-    } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Ingresa un correo electrónico válido.';
-    } else {
-        $enviado = true;
-        $nombre = '';
-        $correo = '';
-        $asunto = 'Consulta de catálogo y disponibilidad';
-        $mensaje = '';
+    if ($nombreRemitente === '') {
+        $errores[] = 'El campo Nombre es obligatorio.';
+    }
+    if ($correoRemitente === '' || !filter_var($correoRemitente, FILTER_VALIDATE_EMAIL)) {
+        $errores[] = 'Ingresa un correo electrónico válido.';
+    }
+    if ($asunto === '') {
+        $errores[] = 'El campo Asunto es obligatorio.';
+    }
+    if ($mensaje === '') {
+        $errores[] = 'Escribe tu mensaje antes de enviar.';
+    }
+
+    if (empty($errores)) {
+        $idUsuario = (!empty($_SESSION['usuario_id']) && ctype_digit((string)$_SESSION['usuario_id']))
+            ? (int)$_SESSION['usuario_id']
+            : null;
+
+        $sql = "INSERT INTO MENSAJE_CONTACTO
+                    (ID_USUARIO, NOMBRE_REMITENTE, CORREO_REMITENTE, ASUNTO, MENSAJE, ESTADO)
+                VALUES (?, ?, ?, ?, ?, 'NO_LEIDO')";
+        $stmt = mysqli_prepare($conexion, $sql);
+
+        if ($stmt) {
+            mysqli_stmt_bind_param(
+                $stmt,
+                "issss",
+                $idUsuario,
+                $nombreRemitente,
+                $correoRemitente,
+                $asunto,
+                $mensaje
+            );
+
+            if (mysqli_stmt_execute($stmt)) {
+                mysqli_stmt_close($stmt);
+                header('Location: contacto.php?enviado=1');
+                exit;
+            }
+
+            $errores[] = 'No se pudo guardar tu mensaje: ' . mysqli_error($conexion);
+            mysqli_stmt_close($stmt);
+        } else {
+            $errores[] = 'Error al preparar el envío del mensaje.';
+        }
     }
 }
 ?>
@@ -36,43 +80,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         body { background-color: #fcfaf5; color: #2c241e; }
+        .font-serif-bd { font-family: Georgia, "Times New Roman", serif; color: #241911; }
         .navbar-bd, .footer-bd { background-color: #3b2316; color: #f5efe6; }
         .navbar-bd .nav-link { color: #f5efe6; font-size: 0.92rem; padding: 0.4rem 0.75rem; }
         .navbar-bd .nav-link:hover, .navbar-bd .nav-link:focus, .navbar-bd .nav-link.active { color: #f3ead3; }
-        .dropdown-menu-bd { background-color: transparent; border: none; box-shadow: none; padding: 0.5rem 0 0 0; min-width: 195px; }
-        .dropdown-menu-bd .dropdown-item {
-            background-color: #f3ead3; color: #2c241e; border-radius: 6px;
-            padding: 0.55rem 1rem; margin-bottom: 0.45rem; font-size: 0.9rem; font-weight: 500;
-            box-shadow: 0 2px 6px rgba(44, 36, 30, 0.14);
-        }
-        .dropdown-menu-bd .dropdown-item:hover, .dropdown-menu-bd .dropdown-item:focus { background-color: #e7d8b5; color: #2c241e; }
-        .caja-contacto {
-            background-color: #ffffff; border: 1px solid #ebe4d5;
-            border-radius: 12px; padding: 2rem; box-shadow: 0 2px 8px rgba(44, 36, 30, 0.04);
-        }
-        .form-control-bd, .form-select-bd {
-            background-color: #f7f4ee; border: 1px solid #e3dfd7;
-            border-radius: 8px; font-size: 0.92rem;
-        }
-        .form-control-bd:focus, .form-select-bd:focus {
-            background-color: #ffffff; border-color: #a67c37;
-            box-shadow: 0 0 0 0.15rem rgba(166, 124, 55, 0.2);
-        }
-        .btn-rojo-bd {
-            background-color: #b02a37; color: #ffffff; border: none;
-            font-size: 0.92rem; padding: 0.6rem 1.5rem; border-radius: 8px; font-weight: 600;
-        }
-        .btn-rojo-bd:hover { background-color: #92202b; color: #ffffff; }
+        .btn-guinda { background-color: #691b14; color: #ffffff; border: none; border-radius: 7px; }
+        .btn-guinda:hover, .btn-guinda:focus, .btn-guinda:active { background-color: #51130e; color: #ffffff; }
+        .form-control { background-color: #fcfaf5; border-color: #e6decb; }
         .footer-bd a { color: #e8dccb; text-decoration: none; }
         .footer-bd a:hover { color: #ffffff; text-decoration: underline; }
     </style>
 </head>
 <body>
 
-    <!-- Encabezado -->
     <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
-            <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
+            <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">
+                BiblioDesk
+                <span class="d-block" style="font-size: 0.62rem; letter-spacing: 0.08em; color: #e8dccb; font-weight: 500;">
+                    UN ESPACIO PARA DESCUBRIR
+                </span>
+            </a>
             <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
                     data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
                     aria-expanded="false" aria-label="Alternar navegación">
@@ -81,18 +109,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">
                 <ul class="navbar-nav align-items-lg-center gap-lg-2 my-2 my-lg-0">
                     <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="dropdownQuienesSomos"
-                           role="button" data-bs-toggle="dropdown" aria-expanded="false">¿Quiénes somos?</a>
-                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-bd" aria-labelledby="dropdownQuienesSomos">
-                            <li><a class="dropdown-item" href="historia.php">Historia</a></li>
-                            <li><a class="dropdown-item" href="mision.php">Misión</a></li>
-                            <li><a class="dropdown-item" href="vision.php">Visión</a></li>
-                            <li><a class="dropdown-item" href="objetivos.php">Objetivos</a></li>
-                        </ul>
-                    </li>
                     <li class="nav-item"><a class="nav-link" href="catalogo.php">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="noticias.php">Noticias</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="contacto.php">Contacto</a></li>
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         <a href="../privado/login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>
                     </li>
@@ -101,69 +120,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </nav>
 
-    <main class="container py-5">
-        <div class="row justify-content-center">
-            <div class="col-12 col-md-9 col-lg-7">
-                <div class="text-center mb-4">
-                    <small class="text-uppercase fw-bold" style="color: #a67c37; letter-spacing: 1px;">Atención al lector</small>
-                    <h1 class="fw-bold mt-1 mb-1">Contacto</h1>
-                    <p class="text-muted mb-0">Escríbenos para resolver dudas sobre el catálogo, préstamos, servicios o visitas.</p>
-                </div>
+    <main class="container py-5" style="max-width: 820px;">
+        <div class="text-uppercase fw-bold small" style="color: #a66a4e; letter-spacing: 1px;">
+            BiblioDesk &middot; Biblioteca
+        </div>
+        <h1 class="font-serif-bd fw-bold mt-1 mb-1">Contacto</h1>
+        <p class="text-muted mb-4">Envía tus dudas, sugerencias o solicitudes a la administración de la biblioteca.</p>
 
-                <div class="caja-contacto">
-                    <h2 class="h5 fw-bold mb-3">Envíanos un mensaje</h2>
-
-                    <?php if ($enviado): ?>
-                        <div class="alert alert-success small" role="alert">
-                            Tu mensaje se envió correctamente. Gracias por comunicarte con la biblioteca.
-                        </div>
-                    <?php elseif ($error !== ''): ?>
-                        <div class="alert alert-danger small" role="alert">
-                            <?= htmlspecialchars($error) ?>
-                        </div>
-                    <?php endif; ?>
-
-                    <form method="POST" action="contacto.php" novalidate>
-                        <div class="mb-3">
-                            <label for="nombre" class="form-label small fw-semibold mb-1">Nombre completo *</label>
-                            <input type="text"
-                                   id="nombre"
-                                   name="nombre"
-                                   class="form-control form-control-bd"
-                                   value="<?= htmlspecialchars($nombre) ?>"
-                                   required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="correo" class="form-label small fw-semibold mb-1">Correo electrónico *</label>
-                            <input type="email"
-                                   id="correo"
-                                   name="correo"
-                                   class="form-control form-control-bd"
-                                   value="<?= htmlspecialchars($correo) ?>"
-                                   required>
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="mensaje" class="form-label small fw-semibold mb-1">Mensaje *</label>
-                            <textarea id="mensaje"
-                                      name="mensaje"
-                                      rows="4"
-                                      class="form-control form-control-bd"
-                                      placeholder="Escribe aquí tu pregunta o comentario..."
-                                      required><?= htmlspecialchars($mensaje) ?></textarea>
-                        </div>
-
-                        <div class="text-center">
-                            <button type="submit" class="btn btn-rojo-bd px-4">Enviar mensaje</button>
-                        </div>
-                    </form>
-                </div>
+        <?php if ($enviado): ?>
+            <div class="alert alert-success">
+                Tu mensaje fue enviado correctamente. El equipo de la biblioteca lo revisará a la brevedad.
             </div>
+        <?php endif; ?>
+
+        <?php if (!empty($errores)): ?>
+            <div class="alert alert-danger small">
+                <ul class="mb-0 ps-3">
+                    <?php foreach ($errores as $err): ?>
+                        <li><?= htmlspecialchars($err, ENT_QUOTES, 'UTF-8') ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <div class="bg-white border rounded-3 p-4 shadow-sm" style="border-color: #ebe4d5 !important;">
+            <form method="POST" action="contacto.php" autocomplete="off">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="nombre" class="form-label small fw-bold">Nombre completo *</label>
+                        <input type="text" name="nombre" id="nombre" class="form-control"
+                               autocomplete="off" required
+                               value="<?= htmlspecialchars($nombreRemitente, ENT_QUOTES, 'UTF-8') ?>">
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="correo" class="form-label small fw-bold">Correo electrónico *</label>
+                        <input type="email" name="correo" id="correo" class="form-control"
+                               autocomplete="off" required
+                               value="<?= htmlspecialchars($correoRemitente, ENT_QUOTES, 'UTF-8') ?>">
+                    </div>
+
+                    <div class="col-12">
+                        <label for="asunto" class="form-label small fw-bold">Asunto *</label>
+                        <input type="text" name="asunto" id="asunto" class="form-control"
+                               autocomplete="off" required
+                               value="<?= htmlspecialchars($asunto, ENT_QUOTES, 'UTF-8') ?>">
+                    </div>
+
+                    <div class="col-12">
+                        <label for="mensaje" class="form-label small fw-bold">Mensaje *</label>
+                        <textarea name="mensaje" id="mensaje" rows="5" class="form-control"
+                                  required><?= htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8') ?></textarea>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-guinda fw-semibold px-4 py-2">Enviar mensaje</button>
+                </div>
+            </form>
         </div>
     </main>
 
-    <!-- Pie de página -->
     <footer class="footer-bd py-5 mt-5">
         <div class="container">
             <div class="row g-4">

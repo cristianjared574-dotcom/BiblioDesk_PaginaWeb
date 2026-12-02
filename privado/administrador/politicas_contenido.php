@@ -1,11 +1,6 @@
 <?php
 session_start();
 
-if (empty($_SESSION['admin_id']) || strtoupper((string)($_SESSION['rol'] ?? '')) !== 'ADMINISTRADOR') {
-    header('Location: ../login.php?error=acceso_denegado');
-    exit;
-}
-
 require_once __DIR__ . '/../../config/conexion.php';
 
 if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno()) {
@@ -15,320 +10,649 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombreUsuario = (string)($_SESSION['admin_nombre'] ?? 'Administrador');
-$rolEtiqueta = strtolower((string)($_SESSION['rol'] ?? 'administrador'));
-$paginaActual = 'politicas_contenido';
+$nombreAdmin = trim((string)($_SESSION['nombre'] ?? $_SESSION['usuario'] ?? 'Mariana Hernández'));
+$rolAdmin = trim((string)($_SESSION['rol'] ?? 'administrador'));
 
-$sqlCrearTabla = "CREATE TABLE IF NOT EXISTS contenido_sitio (
-    SECCION VARCHAR(40) NOT NULL PRIMARY KEY,
-    ESTADO_FLUJO VARCHAR(60) NOT NULL DEFAULT 'Borrador · Pendiente de publicación',
-    DATOS_JSON LONGTEXT NOT NULL,
-    ACTUALIZADO_EN TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-mysqli_query($conexion, $sqlCrearTabla);
+$tabPermitidas = ['preguntas', 'servicios', 'noticias', 'ubicacion', 'legal'];
+$tabActiva = strtolower(trim((string)($_GET['tab'] ?? 'servicios')));
+if (!in_array($tabActiva, $tabPermitidas, true)) {
+    $tabActiva = 'servicios';
+}
 
-$contenidoPorDefecto = [
-    'nosotros' => [
-        'estado_flujo' => 'Borrador · Pendiente de publicación',
-        'titulo_pagina' => 'Conócenos',
-        'subtitulo' => 'Un lugar para leer, aprender y compartir.',
-        'nombre_biblioteca' => 'Biblioteca Pública Regional Lic. Benito Pablo Juárez García',
-        'localidad' => 'Huejutla de Reyes, Hidalgo',
-        'quienes_somos' => 'Acercamos los servicios de la biblioteca a la comunidad mediante un catálogo fácil de consultar.',
-        'historia' => 'Incorpora la reseña histórica validada por la institución.',
-        'mision' => 'Facilitar el acceso a la información y acercar la lectura a la comunidad.',
-        'vision' => 'Contribuir a una biblioteca conectada con sus lectores.',
-        'objetivos' => 'Facilitar la búsqueda de libros, orientar sobre los servicios y ofrecer una navegación accesible.',
-    ],
-    'servicios' => [
-        'estado_flujo' => 'Borrador · Pendiente de publicación',
-        'titulo_pagina' => 'Servicios y préstamos',
-        'subtitulo' => 'Conoce cómo solicitar un libro y preparar tu visita.',
-        'como_solicitar' => '1. Busca un libro. 2. Inicia sesión y envía tu solicitud. 3. Espera la aprobación y recoge el ejemplar.',
-        'horarios' => 'Completar con el horario aprobado por la biblioteca',
-        'servicios_bib' => 'Consulta del catálogo, orientación y préstamo de ejemplares.',
-        'normas_uso' => 'Cuida los materiales y devuélvelos en la fecha indicada.',
-        'pregunta_frecuente' => '¿Necesito una cuenta para consultar los libros?',
-        'respuesta_faq' => 'Puedes consultar el catálogo público. Para solicitar un préstamo necesitas iniciar sesión.',
-    ],
-    'contacto' => [
-        'estado_flujo' => 'Borrador · Pendiente de publicación',
-        'nombre_biblioteca' => 'Biblioteca Pública Regional Lic. Benito Pablo Juárez García',
-        'direccion' => 'Completar con la dirección institucional',
-        'municipio_estado' => 'Huejutla de Reyes, Hidalgo',
-        'telefono' => 'Completar con el teléfono institucional',
-        'correo' => 'Completar con el correo institucional',
-        'enlace_mapa' => 'Agregar enlace de ubicación',
-        'redes_sociales' => 'Agregar enlaces oficiales',
-    ],
-    'politicas' => [
-        'estado_flujo' => 'Borrador · Pendiente de publicación',
-        'dias_prestamo' => '14',
-        'max_prestamos' => '3',
-        'dias_recoger' => '3',
-        'requisitos' => 'Cuenta activa y sin préstamos atrasados.',
-        'reglamento' => 'Recoge el ejemplar antes del plazo indicado y devuélvelo en la fecha acordada.',
-        'aviso_privacidad' => 'Incorporar el aviso de privacidad validado por la institución.',
-        'politicas_uso' => 'Incorporar las condiciones de uso aprobadas.',
-    ],
-    'noticias' => [
-        'estado_flujo' => 'Borrador · Pendiente de publicación',
-        'items' => [
-            [
-                'id' => 1,
-                'titulo' => 'Charlas y actividades culturales',
-                'tipo' => 'Evento',
-                'tipo_campo' => 'Actividad cultural',
-                'estado' => 'Publicada',
-                'fecha' => '18/11/2026',
-                'imagen' => 'charlas-biblioteca.jpg',
-                'texto_alt' => 'Encuentros, charlas y actividades culturales para la comunidad.',
-                'descripcion' => 'Encuentros, charlas y actividades culturales para la comunidad.',
-            ],
-            [
-                'id' => 2,
-                'titulo' => 'Ajedrez en la biblioteca',
-                'tipo' => 'Actividad',
-                'tipo_campo' => 'Actividad cultural',
-                'estado' => 'Borrador',
-                'fecha' => '18/11/2026',
-                'imagen' => 'ajedrez-biblioteca.jpg',
-                'texto_alt' => 'Dos lectores jugando ajedrez en la biblioteca',
-                'descripcion' => 'El ajedrez favorece la concentración, el pensamiento estratégico y la convivencia.',
-            ],
-            [
-                'id' => 3,
-                'titulo' => 'Lectura y aprendizaje infantil',
-                'tipo' => 'Actividad',
-                'tipo_campo' => 'Actividad cultural',
-                'estado' => 'Publicada',
-                'fecha' => '18/11/2026',
-                'imagen' => 'lectura-infantil.jpg',
-                'texto_alt' => 'Lectura y actividades educativas para niñas y niños.',
-                'descripcion' => 'Lectura y actividades educativas para niñas y niños.',
-            ],
-        ],
-    ],
+$errores = [];
+$aviso = '';
+
+$categoriasServiciosOpciones = [
+    'Catálogo y préstamo',
+    'Orientación y acervo',
+    'Derechos de los usuarios',
 ];
-
-foreach ($contenidoPorDefecto as $secClave => $datosDef) {
-    $stmtCheck = mysqli_prepare($conexion, "SELECT SECCION FROM contenido_sitio WHERE SECCION = ? LIMIT 1");
-    if ($stmtCheck) {
-        mysqli_stmt_bind_param($stmtCheck, "s", $secClave);
-        mysqli_stmt_execute($stmtCheck);
-        $resCheck = mysqli_stmt_get_result($stmtCheck);
-        $existe = ($resCheck && mysqli_num_rows($resCheck) > 0);
-        if ($resCheck) mysqli_free_result($resCheck);
-        mysqli_stmt_close($stmtCheck);
-
-        if (!$existe) {
-            $jsonDef = json_encode($datosDef, JSON_UNESCAPED_UNICODE);
-            $estadoDef = (string)$datosDef['estado_flujo'];
-            $stmtIns = mysqli_prepare($conexion, "INSERT INTO contenido_sitio (SECCION, ESTADO_FLUJO, DATOS_JSON) VALUES (?, ?, ?)");
-            if ($stmtIns) {
-                mysqli_stmt_bind_param($stmtIns, "sss", $secClave, $estadoDef, $jsonDef);
-                mysqli_stmt_execute($stmtIns);
-                mysqli_stmt_close($stmtIns);
-            }
-        }
-    }
-}
-
-$contenido = $contenidoPorDefecto;
-$resAll = mysqli_query($conexion, "SELECT SECCION, ESTADO_FLUJO, DATOS_JSON FROM contenido_sitio");
-if ($resAll) {
-    while ($row = mysqli_fetch_assoc($resAll)) {
-        $secKey = (string)$row['SECCION'];
-        if (isset($contenidoPorDefecto[$secKey])) {
-            $decoded = json_decode((string)$row['DATOS_JSON'], true);
-            $merged = is_array($decoded) ? array_merge($contenidoPorDefecto[$secKey], $decoded) : $contenidoPorDefecto[$secKey];
-            $merged['estado_flujo'] = (string)$row['ESTADO_FLUJO'];
-            $contenido[$secKey] = $merged;
-        }
-    }
-    mysqli_free_result($resAll);
-}
-
-$seccionesValidas = ['nosotros', 'servicios', 'contacto', 'politicas'];
-$nombresSeccionEtiqueta = [
-    'nosotros' => 'Nosotros',
-    'servicios' => 'Servicios',
-    'noticias' => 'Noticias',
-    'contacto' => 'Contacto',
-    'politicas' => 'Políticas y préstamos',
-];
-
-$seccionActiva = trim((string)($_GET['seccion'] ?? ''));
-if ($seccionActiva !== '' && !in_array($seccionActiva, $seccionesValidas, true)) {
-    $seccionActiva = '';
-}
-
-$vistaPublicaSeccion = trim((string)($_GET['vista_publica'] ?? ''));
-$seccionesPublicasValidas = ['nosotros', 'servicios', 'noticias', 'contacto', 'politicas'];
-if ($vistaPublicaSeccion !== '' && !in_array($vistaPublicaSeccion, $seccionesPublicasValidas, true)) {
-    $vistaPublicaSeccion = '';
-}
-
-$pantallaPaso = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $sec = trim((string)($_POST['seccion'] ?? ''));
     $accion = trim((string)($_POST['accion'] ?? ''));
 
-    if (in_array($sec, $seccionesValidas, true)) {
-        if ($accion === 'cancelar_revision') {
-            $seccionActiva = $sec;
-            $pantallaPaso = '';
-        } elseif ($accion === 'confirmar_publicacion') {
-            $nuevoEstado = 'Publicado · Actualizado';
-            $contenido[$sec]['estado_flujo'] = $nuevoEstado;
-            $jsonSave = json_encode($contenido[$sec], JSON_UNESCAPED_UNICODE);
-            $stmtUpd = mysqli_prepare($conexion, "UPDATE contenido_sitio SET ESTADO_FLUJO = ?, DATOS_JSON = ? WHERE SECCION = ?");
+    if ($accion === 'guardar_pregunta') {
+        $tabActiva = 'preguntas';
+        $idPregunta = (int)($_POST['id_pregunta'] ?? 0);
+        $categoriaFaq = trim((string)($_POST['categoria_faq'] ?? ''));
+        $preguntaTxt = trim((string)($_POST['pregunta_faq'] ?? ''));
+        $respuestaTxt = trim((string)($_POST['respuesta_faq'] ?? ''));
+        $estadoFaq = strtoupper(trim((string)($_POST['estado_faq'] ?? 'ACTIVO')));
+        if (!in_array($estadoFaq, ['ACTIVO', 'INACTIVO'], true)) {
+            $estadoFaq = 'ACTIVO';
+        }
+
+        if ($categoriaFaq === '') {
+            $errores[] = 'La categoría de la pregunta es obligatoria.';
+        }
+        if ($preguntaTxt === '') {
+            $errores[] = 'El texto de la pregunta es obligatorio.';
+        }
+        if ($respuestaTxt === '') {
+            $errores[] = 'La respuesta es obligatoria.';
+        }
+
+        if (empty($errores)) {
+            if ($idPregunta > 0) {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "UPDATE PREGUNTAS
+                     SET CATEGORIA = ?, PREGUNTA = ?, RESPUESTA = ?, ESTADO = ?
+                     WHERE ID_PREGUNTA = ?"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssssi", $categoriaFaq, $preguntaTxt, $respuestaTxt, $estadoFaq, $idPregunta);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Pregunta frecuente actualizada correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo actualizar la pregunta frecuente.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            } else {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "INSERT INTO PREGUNTAS (CATEGORIA, PREGUNTA, RESPUESTA, ORDEN, ESTADO)
+                     VALUES (?, ?, ?, 1, ?)"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssss", $categoriaFaq, $preguntaTxt, $respuestaTxt, $estadoFaq);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Pregunta frecuente registrada correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo registrar la pregunta frecuente.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            }
+        }
+    }
+
+    if ($accion === 'guardar_servicio') {
+        $tabActiva = 'servicios';
+        $idServicio = (int)($_POST['id_servicio'] ?? 0);
+        $tituloSrv = trim((string)($_POST['titulo_srv'] ?? ''));
+        $categoriaSrv = trim((string)($_POST['categoria_srv'] ?? ''));
+        $estadoSrv = strtoupper(trim((string)($_POST['estado_srv'] ?? 'ACTIVO')));
+        if (!in_array($estadoSrv, ['ACTIVO', 'INACTIVO'], true)) {
+            $estadoSrv = 'ACTIVO';
+        }
+        $descripcionSrv = trim((string)($_POST['descripcion_srv'] ?? ''));
+
+        if ($tituloSrv === '') {
+            $errores[] = 'El título del servicio es obligatorio.';
+        }
+        if ($categoriaSrv === '') {
+            $errores[] = 'Debes seleccionar una categoría para el servicio.';
+        }
+        if ($descripcionSrv === '') {
+            $errores[] = 'La descripción del servicio es obligatoria.';
+        }
+
+        if (empty($errores)) {
+            if ($idServicio > 0) {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "UPDATE SERVICIO_BIBLIOTECA
+                     SET TITULO = ?, CATEGORIA = ?, DESCRIPCION = ?, ESTADO = ?
+                     WHERE ID_SERVICIO = ?"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssssi", $tituloSrv, $categoriaSrv, $descripcionSrv, $estadoSrv, $idServicio);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Servicio actualizado correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo actualizar el servicio.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            } else {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "INSERT INTO SERVICIO_BIBLIOTECA (TITULO, CATEGORIA, DESCRIPCION, ORDEN, ESTADO)
+                     VALUES (?, ?, ?, 1, ?)"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssss", $tituloSrv, $categoriaSrv, $descripcionSrv, $estadoSrv);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Servicio registrado correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo registrar el servicio.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            }
+        }
+    }
+
+    // --- 3. GUARDAR NOTICIA ---
+    if ($accion === 'guardar_noticia') {
+        $tabActiva = 'noticias';
+        $idNoticia = (int)($_POST['id_noticia'] ?? 0);
+        $tituloNot = trim((string)($_POST['titulo_not'] ?? ''));
+        $descripcionNot = trim((string)($_POST['descripcion_not'] ?? ''));
+        $imagenActualNot = trim((string)($_POST['imagen_actual_not'] ?? ''));
+        $estadoNot = strtoupper(trim((string)($_POST['estado_not'] ?? 'ACTIVO')));
+        if (!in_array($estadoNot, ['ACTIVO', 'INACTIVO'], true)) {
+            $estadoNot = 'ACTIVO';
+        }
+
+        if ($tituloNot === '') {
+            $errores[] = 'El título de la noticia o actividad es obligatorio.';
+        }
+        if ($descripcionNot === '') {
+            $errores[] = 'La descripción de la noticia es obligatoria.';
+        }
+
+        $rutaImagenFinal = $imagenActualNot;
+
+        if (isset($_FILES['imagen_not']) && $_FILES['imagen_not']['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($_FILES['imagen_not']['error'] !== UPLOAD_ERR_OK) {
+                $errores[] = 'Error al subir la imagen de la noticia.';
+            } else {
+                $tamanoMax = 4 * 1024 * 1024; // 4 MB
+                if ((int)$_FILES['imagen_not']['size'] > $tamanoMax) {
+                    $errores[] = 'La imagen no debe superar los 4 MB.';
+                }
+
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $mimeReal = $finfo ? finfo_file($finfo, $_FILES['imagen_not']['tmp_name']) : '';
+                if ($finfo) {
+                    finfo_close($finfo);
+                }
+
+                $extPermitidas = [
+                    'image/jpeg' => 'jpg',
+                    'image/png'  => 'png',
+                    'image/webp' => 'webp',
+                ];
+
+                if (!isset($extPermitidas[$mimeReal])) {
+                    $errores[] = 'Formato de imagen no válido. Usa JPG, PNG o WEBP.';
+                } elseif (empty($errores)) {
+                    $dirDestino = __DIR__ . '/../../uploads/noticias';
+                    if (!is_dir($dirDestino)) {
+                        mkdir($dirDestino, 0755, true);
+                    }
+
+                    $nombreArchivo = 'noticia_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $extPermitidas[$mimeReal];
+                    $rutaFisica = $dirDestino . '/' . $nombreArchivo;
+
+                    if (move_uploaded_file($_FILES['imagen_not']['tmp_name'], $rutaFisica)) {
+                        $rutaImagenFinal = 'uploads/noticias/' . $nombreArchivo;
+                    } else {
+                        $errores[] = 'No se pudo guardar la imagen en el servidor.';
+                    }
+                }
+            }
+        }
+
+        if (empty($errores)) {
+            if ($idNoticia > 0) {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "UPDATE NOTICIA_BIBLIOTECA
+                     SET TITULO = ?, DESCRIPCION = ?, IMAGEN = ?, ESTADO = ?
+                     WHERE ID_NOTICIA = ?"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssssi", $tituloNot, $descripcionNot, $rutaImagenFinal, $estadoNot, $idNoticia);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Noticia actualizada correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo actualizar la noticia.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            } else {
+                $stmt = mysqli_prepare(
+                    $conexion,
+                    "INSERT INTO NOTICIA_BIBLIOTECA (TITULO, DESCRIPCION, IMAGEN, ESTADO)
+                     VALUES (?, ?, ?, ?)"
+                );
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, "ssss", $tituloNot, $descripcionNot, $rutaImagenFinal, $estadoNot);
+                    if (mysqli_stmt_execute($stmt)) {
+                        $aviso = 'Noticia registrada correctamente.';
+                    } else {
+                        $errores[] = 'No se pudo registrar la noticia.';
+                    }
+                    mysqli_stmt_close($stmt);
+                }
+            }
+        }
+    }
+
+    if ($accion === 'guardar_ubicacion') {
+        $tabActiva = 'ubicacion';
+        $nombreBiblioteca = trim((string)($_POST['nombre_biblioteca'] ?? ''));
+        $subtituloUbi = trim((string)($_POST['subtitulo_ubi'] ?? ''));
+        $direccionUbi = trim((string)($_POST['direccion_ubi'] ?? ''));
+        $municipioEstado = trim((string)($_POST['municipio_estado'] ?? ''));
+        $telefonoUbi = trim((string)($_POST['telefono_ubi'] ?? ''));
+        $correoUbi = trim((string)($_POST['correo_ubi'] ?? ''));
+        $enlaceMapa = trim((string)($_POST['enlace_mapa'] ?? ''));
+        $redesSociales = trim((string)($_POST['redes_sociales'] ?? ''));
+        $estadoPub = strtoupper(trim((string)($_POST['estado_publicacion'] ?? 'PUBLICADO')));
+        if (!in_array($estadoPub, ['BORRADOR', 'PUBLICADO'], true)) {
+            $estadoPub = 'PUBLICADO';
+        }
+
+        if ($nombreBiblioteca === '') {
+            $errores[] = 'El nombre de la biblioteca es obligatorio.';
+        }
+        if ($direccionUbi === '') {
+            $errores[] = 'La dirección es obligatoria.';
+        }
+
+        if (empty($errores)) {
+            $tituloUbi = 'Ubicación';
+            $cuerpoUbi = trim((string)($_POST['cuerpo_ubi'] ?? 'Visita nuestras instalaciones y consulta el acervo disponible.'));
+
+            $stmtUpd = mysqli_prepare(
+                $conexion,
+                "UPDATE contenido_institucional
+                 SET TITULO = ?, SUBTITULO = ?, CUERPO = ?, NOMBRE_BIBLIOTECA = ?, DIRECCION = ?,
+                     MUNICIPIO_ESTADO = ?, TELEFONO = ?, CORREO = ?, ENLACE_MAPA = ?, REDES_SOCIALES = ?,
+                     ESTADO_PUBLICACION = ?
+                 WHERE CLAVE_SECCION = 'ubicacion'"
+            );
             if ($stmtUpd) {
-                mysqli_stmt_bind_param($stmtUpd, "sss", $nuevoEstado, $jsonSave, $sec);
-                mysqli_stmt_execute($stmtUpd);
+                mysqli_stmt_bind_param(
+                    $stmtUpd,
+                    "sssssssssss",
+                    $tituloUbi,
+                    $subtituloUbi,
+                    $cuerpoUbi,
+                    $nombreBiblioteca,
+                    $direccionUbi,
+                    $municipioEstado,
+                    $telefonoUbi,
+                    $correoUbi,
+                    $enlaceMapa,
+                    $redesSociales,
+                    $estadoPub
+                );
+                if (mysqli_stmt_execute($stmtUpd)) {
+                    if (mysqli_stmt_affected_rows($stmtUpd) === 0) {
+                        $stmtIns = mysqli_prepare(
+                            $conexion,
+                            "INSERT INTO contenido_institucional
+                             (CLAVE_SECCION, TITULO, SUBTITULO, CUERPO, NOMBRE_BIBLIOTECA, DIRECCION,
+                              MUNICIPIO_ESTADO, TELEFONO, CORREO, ENLACE_MAPA, REDES_SOCIALES, ESTADO_PUBLICACION)
+                             VALUES ('ubicacion', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        );
+                        if ($stmtIns) {
+                            mysqli_stmt_bind_param(
+                                $stmtIns,
+                                "sssssssssss",
+                                $tituloUbi,
+                                $subtituloUbi,
+                                $cuerpoUbi,
+                                $nombreBiblioteca,
+                                $direccionUbi,
+                                $municipioEstado,
+                                $telefonoUbi,
+                                $correoUbi,
+                                $enlaceMapa,
+                                $redesSociales,
+                                $estadoPub
+                            );
+                            mysqli_stmt_execute($stmtIns);
+                            mysqli_stmt_close($stmtIns);
+                        }
+                    }
+                    $aviso = 'Información de ubicación guardada correctamente.';
+                } else {
+                    $errores[] = 'No se pudo guardar la ubicación.';
+                }
                 mysqli_stmt_close($stmtUpd);
             }
-            $seccionActiva = $sec;
-            $pantallaPaso = 'contenido_publicado';
-        } else {
-            if ($sec === 'nosotros') {
-                $contenido['nosotros'] = array_merge($contenido['nosotros'], [
-                    'titulo_pagina' => trim((string)($_POST['titulo_pagina'] ?? '')),
-                    'subtitulo' => trim((string)($_POST['subtitulo'] ?? '')),
-                    'nombre_biblioteca' => trim((string)($_POST['nombre_biblioteca'] ?? '')),
-                    'localidad' => trim((string)($_POST['localidad'] ?? '')),
-                    'quienes_somos' => trim((string)($_POST['quienes_somos'] ?? '')),
-                    'historia' => trim((string)($_POST['historia'] ?? '')),
-                    'mision' => trim((string)($_POST['mision'] ?? '')),
-                    'vision' => trim((string)($_POST['vision'] ?? '')),
-                    'objetivos' => trim((string)($_POST['objetivos'] ?? '')),
-                ]);
-            } elseif ($sec === 'servicios') {
-                $contenido['servicios'] = array_merge($contenido['servicios'], [
-                    'titulo_pagina' => trim((string)($_POST['titulo_pagina'] ?? '')),
-                    'subtitulo' => trim((string)($_POST['subtitulo'] ?? '')),
-                    'como_solicitar' => trim((string)($_POST['como_solicitar'] ?? '')),
-                    'horarios' => trim((string)($_POST['horarios'] ?? '')),
-                    'servicios_bib' => trim((string)($_POST['servicios_bib'] ?? '')),
-                    'normas_uso' => trim((string)($_POST['normas_uso'] ?? '')),
-                    'pregunta_frecuente' => trim((string)($_POST['pregunta_frecuente'] ?? '')),
-                    'respuesta_faq' => trim((string)($_POST['respuesta_faq'] ?? '')),
-                ]);
-            } elseif ($sec === 'contacto') {
-                $contenido['contacto'] = array_merge($contenido['contacto'], [
-                    'nombre_biblioteca' => trim((string)($_POST['nombre_biblioteca'] ?? '')),
-                    'direccion' => trim((string)($_POST['direccion'] ?? '')),
-                    'municipio_estado' => trim((string)($_POST['municipio_estado'] ?? '')),
-                    'telefono' => trim((string)($_POST['telefono'] ?? '')),
-                    'correo' => trim((string)($_POST['correo'] ?? '')),
-                    'enlace_mapa' => trim((string)($_POST['enlace_mapa'] ?? '')),
-                    'redes_sociales' => trim((string)($_POST['redes_sociales'] ?? '')),
-                ]);
-            } elseif ($sec === 'politicas') {
-                $contenido['politicas'] = array_merge($contenido['politicas'], [
-                    'dias_prestamo' => trim((string)($_POST['dias_prestamo'] ?? '14')),
-                    'max_prestamos' => trim((string)($_POST['max_prestamos'] ?? '3')),
-                    'dias_recoger' => trim((string)($_POST['dias_recoger'] ?? '3')),
-                    'requisitos' => trim((string)($_POST['requisitos'] ?? '')),
-                    'reglamento' => trim((string)($_POST['reglamento'] ?? '')),
-                    'aviso_privacidad' => trim((string)($_POST['aviso_privacidad'] ?? '')),
-                    'politicas_uso' => trim((string)($_POST['politicas_uso'] ?? '')),
-                ]);
-            }
+        }
+    }
 
-            if ($accion === 'vista_previa') {
-                $seccionActiva = $sec;
-                $pantallaPaso = 'vista_previa';
-            } elseif ($accion === 'revisar_publicar') {
-                $jsonSave = json_encode($contenido[$sec], JSON_UNESCAPED_UNICODE);
-                $stmtUpd = mysqli_prepare($conexion, "UPDATE contenido_sitio SET DATOS_JSON = ? WHERE SECCION = ?");
-                if ($stmtUpd) {
-                    mysqli_stmt_bind_param($stmtUpd, "ss", $jsonSave, $sec);
-                    mysqli_stmt_execute($stmtUpd);
-                    mysqli_stmt_close($stmtUpd);
+    if ($accion === 'guardar_legal') {
+        $tabActiva = 'legal';
+        $claveLegal = strtolower(trim((string)($_POST['clave_legal'] ?? 'condiciones')));
+        if (!in_array($claveLegal, ['condiciones', 'reglamento', 'privacidad'], true)) {
+            $claveLegal = 'condiciones';
+        }
+        $tituloLegal = trim((string)($_POST['titulo_legal'] ?? ''));
+        $subtituloLegal = trim((string)($_POST['subtitulo_legal'] ?? ''));
+        $cuerpoLegal = trim((string)($_POST['cuerpo_legal'] ?? ''));
+        $estadoLegal = strtoupper(trim((string)($_POST['estado_legal'] ?? 'PUBLICADO')));
+        if (!in_array($estadoLegal, ['BORRADOR', 'PUBLICADO'], true)) {
+            $estadoLegal = 'PUBLICADO';
+        }
+
+        if ($tituloLegal === '') {
+            $errores[] = 'El título del documento es obligatorio.';
+        }
+        if ($cuerpoLegal === '') {
+            $errores[] = 'El contenido del documento es obligatorio.';
+        }
+
+        if (empty($errores)) {
+            $stmtLegal = mysqli_prepare(
+                $conexion,
+                "UPDATE contenido_institucional
+                 SET TITULO = ?, SUBTITULO = ?, CUERPO = ?, ESTADO_PUBLICACION = ?
+                 WHERE CLAVE_SECCION = ?"
+            );
+            if ($stmtLegal) {
+                mysqli_stmt_bind_param($stmtLegal, "sssss", $tituloLegal, $subtituloLegal, $cuerpoLegal, $estadoLegal, $claveLegal);
+                if (mysqli_stmt_execute($stmtLegal)) {
+                    $aviso = 'Documento legal guardado correctamente.';
+                } else {
+                    $errores[] = 'No se pudo guardar el documento legal.';
                 }
-                $seccionActiva = $sec;
-                $pantallaPaso = 'revisar_publicar';
-            } elseif ($accion === 'guardar') {
-                $nuevoEstado = 'Borrador · Pendiente de publicación';
-                $contenido[$sec]['estado_flujo'] = $nuevoEstado;
-                $jsonSave = json_encode($contenido[$sec], JSON_UNESCAPED_UNICODE);
-                $stmtUpd = mysqli_prepare($conexion, "UPDATE contenido_sitio SET ESTADO_FLUJO = ?, DATOS_JSON = ? WHERE SECCION = ?");
-                if ($stmtUpd) {
-                    mysqli_stmt_bind_param($stmtUpd, "sss", $nuevoEstado, $jsonSave, $sec);
-                    mysqli_stmt_execute($stmtUpd);
-                    mysqli_stmt_close($stmtUpd);
-                }
-                $seccionActiva = $sec;
-                $pantallaPaso = 'borrador_guardado';
+                mysqli_stmt_close($stmtLegal);
             }
         }
     }
 }
 
-$tarjetasSeccion = [
-    [
-        'clave' => 'nosotros',
-        'titulo' => 'Nosotros',
-        'desc' => 'Identidad de la biblioteca, historia, misión, visión y objetivos.',
-        'editar_url' => 'politicas_contenido.php?seccion=nosotros',
-        'publica_url' => 'politicas_contenido.php?vista_publica=nosotros',
-    ],
-    [
-        'clave' => 'servicios',
-        'titulo' => 'Servicios',
-        'desc' => 'Servicios bibliotecarios, horarios, normas y preguntas frecuentes.',
-        'editar_url' => 'politicas_contenido.php?seccion=servicios',
-        'publica_url' => 'politicas_contenido.php?vista_publica=servicios',
-    ],
-    [
-        'clave' => 'noticias',
-        'titulo' => 'Noticias',
-        'desc' => 'Publicaciones con fotografía: eventos, avisos y actividades.',
-        'editar_url' => 'editar_noticias.php',
-        'publica_url' => 'politicas_contenido.php?vista_publica=noticias',
-    ],
-    [
-        'clave' => 'contacto',
-        'titulo' => 'Contacto',
-        'desc' => 'Ubicación, medios de contacto y datos del pie de página.',
-        'editar_url' => 'politicas_contenido.php?seccion=contacto',
-        'publica_url' => 'politicas_contenido.php?vista_publica=contacto',
-    ],
-    [
-        'clave' => 'politicas',
-        'titulo' => 'Políticas y préstamos',
-        'desc' => 'Plazos, requisitos, reglamento, privacidad y condiciones de uso.',
-        'editar_url' => 'politicas_contenido.php?seccion=politicas',
-        'publica_url' => 'politicas_contenido.php?vista_publica=politicas',
-    ],
+// Preguntas frecuentes con paginación
+$porPaginaFaq = 8;
+$paginaFaq = max(1, (int)($_GET['pagina_faq'] ?? 1));
+
+$totalPreguntasFaq = 0;
+$resCountFaq = mysqli_query($conexion, "SELECT COUNT(*) AS total FROM PREGUNTAS");
+if ($resCountFaq && ($filaCountFaq = mysqli_fetch_assoc($resCountFaq))) {
+    $totalPreguntasFaq = (int)($filaCountFaq['total'] ?? 0);
+    mysqli_free_result($resCountFaq);
+}
+
+$totalPaginasFaq = max(1, (int)ceil($totalPreguntasFaq / $porPaginaFaq));
+if ($paginaFaq > $totalPaginasFaq) {
+    $paginaFaq = $totalPaginasFaq;
+}
+$offsetFaq = ($paginaFaq - 1) * $porPaginaFaq;
+
+$preguntasLista = [];
+$stmtPregPag = mysqli_prepare(
+    $conexion,
+    "SELECT ID_PREGUNTA, CATEGORIA, PREGUNTA, RESPUESTA, ESTADO
+     FROM PREGUNTAS
+     ORDER BY CATEGORIA ASC, ID_PREGUNTA ASC
+     LIMIT ? OFFSET ?"
+);
+if ($stmtPregPag) {
+    mysqli_stmt_bind_param($stmtPregPag, "ii", $porPaginaFaq, $offsetFaq);
+    mysqli_stmt_execute($stmtPregPag);
+    $resPreg = mysqli_stmt_get_result($stmtPregPag);
+    if ($resPreg) {
+        while ($fila = mysqli_fetch_assoc($resPreg)) {
+            $preguntasLista[] = $fila;
+        }
+        mysqli_free_result($resPreg);
+    }
+    mysqli_stmt_close($stmtPregPag);
+}
+
+$idEditarFaq = (int)($_GET['editar_faq'] ?? 0);
+$faqEditar = [
+    'ID_PREGUNTA' => 0,
+    'CATEGORIA'   => 'Acceso, ubicación y credencial',
+    'PREGUNTA'    => '',
+    'RESPUESTA'   => '',
+    'ESTADO'      => 'ACTIVO',
 ];
+if ($idEditarFaq > 0) {
+    $stmtEditFaq = mysqli_prepare(
+        $conexion,
+        "SELECT ID_PREGUNTA, CATEGORIA, PREGUNTA, RESPUESTA, ESTADO
+         FROM PREGUNTAS
+         WHERE ID_PREGUNTA = ?
+         LIMIT 1"
+    );
+    if ($stmtEditFaq) {
+        mysqli_stmt_bind_param($stmtEditFaq, "i", $idEditarFaq);
+        mysqli_stmt_execute($stmtEditFaq);
+        $resEditFaq = mysqli_stmt_get_result($stmtEditFaq);
+        if ($resEditFaq && ($filaEdit = mysqli_fetch_assoc($resEditFaq))) {
+            $faqEditar = $filaEdit;
+            mysqli_free_result($resEditFaq);
+        }
+        mysqli_stmt_close($stmtEditFaq);
+    }
+}
+
+// Categorías existentes en SERVICIO_BIBLIOTECA para completar el selector
+$resCatsSrv = mysqli_query($conexion, "SELECT DISTINCT CATEGORIA FROM SERVICIO_BIBLIOTECA");
+if ($resCatsSrv) {
+    while ($filaCatSrv = mysqli_fetch_assoc($resCatsSrv)) {
+        $catGuardada = trim((string)($filaCatSrv['CATEGORIA'] ?? ''));
+        if ($catGuardada !== '' && !in_array($catGuardada, $categoriasServiciosOpciones, true)) {
+            $categoriasServiciosOpciones[] = $catGuardada;
+        }
+    }
+    mysqli_free_result($resCatsSrv);
+}
+
+// Servicios con paginación
+$porPaginaSrv = 6;
+$paginaSrv = max(1, (int)($_GET['pagina_srv'] ?? 1));
+
+$totalServicios = 0;
+$resCountSrv = mysqli_query($conexion, "SELECT COUNT(*) AS total FROM SERVICIO_BIBLIOTECA");
+if ($resCountSrv && ($filaCountSrv = mysqli_fetch_assoc($resCountSrv))) {
+    $totalServicios = (int)($filaCountSrv['total'] ?? 0);
+    mysqli_free_result($resCountSrv);
+}
+
+$totalPaginasSrv = max(1, (int)ceil($totalServicios / $porPaginaSrv));
+if ($paginaSrv > $totalPaginasSrv) {
+    $paginaSrv = $totalPaginasSrv;
+}
+$offsetSrv = ($paginaSrv - 1) * $porPaginaSrv;
+
+$serviciosLista = [];
+$stmtSrvPag = mysqli_prepare(
+    $conexion,
+    "SELECT ID_SERVICIO, CATEGORIA, TITULO, DESCRIPCION, ESTADO
+     FROM SERVICIO_BIBLIOTECA
+     ORDER BY ID_SERVICIO ASC
+     LIMIT ? OFFSET ?"
+);
+if ($stmtSrvPag) {
+    mysqli_stmt_bind_param($stmtSrvPag, "ii", $porPaginaSrv, $offsetSrv);
+    mysqli_stmt_execute($stmtSrvPag);
+    $resSrv = mysqli_stmt_get_result($stmtSrvPag);
+    if ($resSrv) {
+        while ($fila = mysqli_fetch_assoc($resSrv)) {
+            $serviciosLista[] = $fila;
+        }
+        mysqli_free_result($resSrv);
+    }
+    mysqli_stmt_close($stmtSrvPag);
+}
+
+$idEditarSrv = (int)($_GET['editar_srv'] ?? 0);
+$srvEditar = [
+    'ID_SERVICIO' => 0,
+    'TITULO'      => '',
+    'CATEGORIA'   => $categoriasServiciosOpciones[0] ?? 'Catálogo y préstamo',
+    'DESCRIPCION' => '',
+    'ESTADO'      => 'ACTIVO',
+];
+if ($idEditarSrv > 0) {
+    $stmtEditSrv = mysqli_prepare(
+        $conexion,
+        "SELECT ID_SERVICIO, CATEGORIA, TITULO, DESCRIPCION, ESTADO
+         FROM SERVICIO_BIBLIOTECA
+         WHERE ID_SERVICIO = ?
+         LIMIT 1"
+    );
+    if ($stmtEditSrv) {
+        mysqli_stmt_bind_param($stmtEditSrv, "i", $idEditarSrv);
+        mysqli_stmt_execute($stmtEditSrv);
+        $resEditSrv = mysqli_stmt_get_result($stmtEditSrv);
+        if ($resEditSrv && ($filaEditSrv = mysqli_fetch_assoc($resEditSrv))) {
+            $srvEditar = $filaEditSrv;
+            mysqli_free_result($resEditSrv);
+        }
+        mysqli_stmt_close($stmtEditSrv);
+    }
+}
+
+// Noticias con paginación
+$porPaginaNot = 6;
+$paginaNot = max(1, (int)($_GET['pagina_not'] ?? 1));
+
+$totalNoticias = 0;
+$resCountNot = @mysqli_query($conexion, "SELECT COUNT(*) AS total FROM NOTICIA_BIBLIOTECA");
+if ($resCountNot && ($filaCountNot = mysqli_fetch_assoc($resCountNot))) {
+    $totalNoticias = (int)($filaCountNot['total'] ?? 0);
+    mysqli_free_result($resCountNot);
+}
+
+$totalPaginasNot = max(1, (int)ceil($totalNoticias / $porPaginaNot));
+if ($paginaNot > $totalPaginasNot) {
+    $paginaNot = $totalPaginasNot;
+}
+$offsetNot = ($paginaNot - 1) * $porPaginaNot;
+
+$noticiasLista = [];
+$stmtNotPag = @mysqli_prepare(
+    $conexion,
+    "SELECT ID_NOTICIA, TITULO, DESCRIPCION, IMAGEN, ESTADO
+     FROM NOTICIA_BIBLIOTECA
+     ORDER BY ID_NOTICIA ASC
+     LIMIT ? OFFSET ?"
+);
+if ($stmtNotPag) {
+    mysqli_stmt_bind_param($stmtNotPag, "ii", $porPaginaNot, $offsetNot);
+    mysqli_stmt_execute($stmtNotPag);
+    $resNot = mysqli_stmt_get_result($stmtNotPag);
+    if ($resNot) {
+        while ($fila = mysqli_fetch_assoc($resNot)) {
+            $noticiasLista[] = $fila;
+        }
+        mysqli_free_result($resNot);
+    }
+    mysqli_stmt_close($stmtNotPag);
+}
+
+$idEditarNot = (int)($_GET['editar_not'] ?? 0);
+$notEditar = [
+    'ID_NOTICIA'  => 0,
+    'TITULO'      => '',
+    'DESCRIPCION' => '',
+    'IMAGEN'      => '',
+    'ESTADO'      => 'ACTIVO',
+];
+if ($idEditarNot > 0) {
+    $stmtEditNot = @mysqli_prepare(
+        $conexion,
+        "SELECT ID_NOTICIA, TITULO, DESCRIPCION, IMAGEN, ESTADO
+         FROM NOTICIA_BIBLIOTECA
+         WHERE ID_NOTICIA = ?
+         LIMIT 1"
+    );
+    if ($stmtEditNot) {
+        mysqli_stmt_bind_param($stmtEditNot, "i", $idEditarNot);
+        mysqli_stmt_execute($stmtEditNot);
+        $resEditNot = mysqli_stmt_get_result($stmtEditNot);
+        if ($resEditNot && ($filaEditNot = mysqli_fetch_assoc($resEditNot))) {
+            $notEditar = $filaEditNot;
+            mysqli_free_result($resEditNot);
+        }
+        mysqli_stmt_close($stmtEditNot);
+    }
+}
+
+// Ubicación
+$ubicacionData = [
+    'SUBTITULO'          => 'Lic. Benito Pablo Juárez García',
+    'CUERPO'             => 'Visita nuestras instalaciones y consulta el acervo disponible.',
+    'NOMBRE_BIBLIOTECA'  => 'Biblioteca Pública Regional',
+    'DIRECCION'          => 'Avenida Nuevo León 144, C.P. 43000',
+    'MUNICIPIO_ESTADO'   => 'Huejutla de Reyes, Hidalgo',
+    'TELEFONO'           => '',
+    'CORREO'             => '',
+    'ENLACE_MAPA'        => '',
+    'REDES_SOCIALES'     => '',
+    'ESTADO_PUBLICACION' => 'PUBLICADO',
+];
+$resUbi = mysqli_query(
+    $conexion,
+    "SELECT SUBTITULO, CUERPO, NOMBRE_BIBLIOTECA, DIRECCION, MUNICIPIO_ESTADO,
+            TELEFONO, CORREO, ENLACE_MAPA, REDES_SOCIALES, ESTADO_PUBLICACION
+     FROM contenido_institucional
+     WHERE CLAVE_SECCION = 'ubicacion'
+     LIMIT 1"
+);
+if ($resUbi && ($filaUbi = mysqli_fetch_assoc($resUbi))) {
+    $ubicacionData = array_merge($ubicacionData, $filaUbi);
+    mysqli_free_result($resUbi);
+}
+
+// Legal
+$docLegalClave = strtolower(trim((string)($_GET['doc'] ?? ($_POST['clave_legal'] ?? 'condiciones'))));
+if (!in_array($docLegalClave, ['condiciones', 'reglamento', 'privacidad'], true)) {
+    $docLegalClave = 'condiciones';
+}
+
+$legalData = [
+    'CLAVE_SECCION'      => $docLegalClave,
+    'TITULO'             => '',
+    'SUBTITULO'          => '',
+    'CUERPO'             => '',
+    'ESTADO_PUBLICACION' => 'PUBLICADO',
+];
+$stmtLegalGet = mysqli_prepare(
+    $conexion,
+    "SELECT CLAVE_SECCION, TITULO, SUBTITULO, CUERPO, ESTADO_PUBLICACION
+     FROM contenido_institucional
+     WHERE CLAVE_SECCION = ?
+     LIMIT 1"
+);
+if ($stmtLegalGet) {
+    mysqli_stmt_bind_param($stmtLegalGet, "s", $docLegalClave);
+    mysqli_stmt_execute($stmtLegalGet);
+    $resLegalGet = mysqli_stmt_get_result($stmtLegalGet);
+    if ($resLegalGet && ($filaLegal = mysqli_fetch_assoc($resLegalGet))) {
+        $legalData = array_merge($legalData, $filaLegal);
+        mysqli_free_result($resLegalGet);
+    }
+    mysqli_stmt_close($stmtLegalGet);
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Políticas y contenido - BiblioDesk</title>
+    <title>BiblioDesk - Políticas y contenido</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
-        html, body {
+        body {
             background-color: #fcfaf5;
             color: #2c241e;
             margin: 0;
-            width: 100%;
-            min-height: 100vh;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         }
-        .layout-panel {
-            display: flex;
-            align-items: flex-start;
-            width: 100%;
-            min-height: 100vh;
-        }
-
-        /* Barra lateral izquierda (fija y unificada) */
         .sidebar-bd {
             position: sticky;
             top: 0;
@@ -344,46 +668,112 @@ $tarjetasSeccion = [
             justify-content: space-between;
             overflow-y: auto;
         }
-        .brand-box {
-            padding: 0 0.5rem 0.5rem;
-            margin-bottom: 0.5rem;
-        }
-        .brand-title {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.35rem;
-            line-height: 1.15;
-            color: #ffffff;
-        }
-        .brand-sub {
-            font-size: 0.65rem;
-            letter-spacing: 0.08em;
-            color: #d8b467;
-            text-transform: uppercase;
-        }
-        .sidebar-label {
-            font-size: 0.72rem;
-            letter-spacing: 0.08em;
-            color: #d8b467;
-            margin: 1rem 0.75rem 0.5rem;
-            text-transform: uppercase;
-        }
         .sidebar-link {
             display: block;
-            padding: 0.6rem 0.85rem;
-            border-radius: 6px;
-            color: #f5efe6;
+            color: #e8dccb;
             text-decoration: none;
-            font-size: 0.92rem;
-            margin-bottom: 0.2rem;
+            padding: 0.55rem 0.85rem;
+            border-radius: 7px;
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
         }
-        .sidebar-link:hover {
+        .sidebar-link:hover, .sidebar-link:focus {
             background-color: rgba(255, 255, 255, 0.08);
             color: #ffffff;
         }
         .sidebar-link.active {
-            background-color: #7c1d18;
+            background-color: #7a2323;
             color: #ffffff;
-            font-weight: 500;
+            font-weight: 600;
+        }
+        .topbar-bd {
+            background-color: #f6f1e7;
+            border-bottom: 1px solid #e6decb;
+            padding: 0.75rem 1.75rem;
+            font-size: 0.86rem;
+            color: #6f6255;
+        }
+        .kicker-bd {
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #9a5a3a;
+            font-weight: 700;
+        }
+        .barra-tabs {
+            background-color: #f3ead3;
+            border-radius: 10px;
+            padding: 0.65rem 0.85rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .tab-bd {
+            background-color: #ffffff;
+            color: #2c241e;
+            border: 1px solid #e2d5b8;
+            border-radius: 7px;
+            padding: 0.42rem 0.9rem;
+            font-size: 0.86rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .tab-bd:hover, .tab-bd:focus {
+            background-color: #e7d8b5;
+            color: #2c241e;
+        }
+        .tab-bd.active {
+            background-color: #691b14;
+            color: #ffffff;
+            border-color: #691b14;
+        }
+        .tarjeta-admin {
+            background-color: #ffffff;
+            border: 1px solid #ebe4d5;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        .btn-vino-bd {
+            background-color: #7a2323;
+            color: #ffffff;
+            border: none;
+            border-radius: 7px;
+            padding: 0.48rem 1.05rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .btn-vino-bd:hover, .btn-vino-bd:focus {
+            background-color: #5d1818;
+            color: #ffffff;
+        }
+        .btn-crema-bd {
+            background-color: #f3ead3;
+            color: #2c241e;
+            border: 1px solid #e2d5b8;
+            border-radius: 7px;
+            padding: 0.48rem 1.05rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .btn-crema-bd:hover, .btn-crema-bd:focus {
+            background-color: #e7d8b5;
+            color: #2c241e;
+        }
+        .tabla-bd thead th {
+            background-color: #f6f1e7;
+            color: #3b2316;
+            font-size: 0.85rem;
+            font-weight: 700;
+            border-bottom: 1px solid #e6decb;
+        }
+        .thumb-noticia {
+            width: 300px;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1px solid #e2d5b8;
         }
         .btn-logout {
             background-color: #efe4c8;
@@ -401,489 +791,724 @@ $tarjetasSeccion = [
             background-color: #e3d4b0;
             color: #2c241e;
         }
-
-        /* Área principal y barra superior fija */
-        .main-bd {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-        .topbar-bd {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            background-color: #f3e8cf;
-            padding: 0.7rem 2.25rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.86rem;
-            color: #5c4938;
-        }
-        .content-bd {
-            padding: 2rem 2.5rem;
-            max-width: 1120px;
-        }
-        .kicker-bd {
-            font-size: 0.72rem;
-            letter-spacing: 0.09em;
-            text-transform: uppercase;
-            color: #8c3b2b;
-            font-weight: 600;
-            margin-bottom: 0.35rem;
-        }
-        .title-bd {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 2.3rem;
-            color: #2c241e;
-            margin: 0 0 0.35rem 0;
-            line-height: 1.15;
-        }
-        .subtitle-bd {
-            color: #5c4d40;
-            font-size: 0.96rem;
-            margin-bottom: 1.5rem;
-        }
-        .banner-bd {
-            background-color: #f3e8cf;
-            border-radius: 8px;
-            padding: 1.15rem 1.35rem;
-            margin-bottom: 1.5rem;
-        }
-        .banner-title {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.2rem;
-            color: #2c241e;
-            margin: 0 0 0.25rem 0;
-        }
-        .banner-sub {
-            font-size: 0.86rem;
-            color: #5c4d40;
-            margin: 0;
-        }
-        .card-sec-bd {
-            background-color: #fdfbf7;
-            border: 1px solid #eee5d4;
-            border-radius: 8px;
-            padding: 1.35rem 1.45rem;
-            height: 100%;
-        }
-        .card-sec-title {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.3rem;
-            color: #2c241e;
-            margin: 0 0 0.45rem 0;
-        }
-        .card-sec-desc {
-            font-size: 0.86rem;
-            color: #5c4d40;
-            margin-bottom: 0.75rem;
-        }
-        .badge-publico-bd {
-            display: inline-block;
-            background-color: #e4eedc;
-            color: #365327;
-            font-size: 0.74rem;
-            font-weight: 600;
-            padding: 0.22rem 0.55rem;
-            border-radius: 4px;
-            margin-bottom: 1rem;
-        }
-        .btn-vino {
-            background-color: #721712;
-            color: #ffffff;
-            border: none;
-            padding: 0.52rem 1.05rem;
-            border-radius: 6px;
-            font-size: 0.84rem;
-            font-weight: 500;
-            text-decoration: none;
-            display: inline-block;
-        }
-        .btn-vino:hover {
-            background-color: #56100c;
-            color: #ffffff;
-        }
-        .btn-crema {
-            background-color: #efe4c8;
-            color: #2c241e;
-            border: none;
-            padding: 0.52rem 1.05rem;
-            border-radius: 6px;
-            font-size: 0.84rem;
-            font-weight: 500;
-            text-decoration: none;
-            display: inline-block;
-        }
-        .btn-crema:hover {
-            background-color: #e3d4b0;
-            color: #2c241e;
-        }
-        .editor-box-bd {
-            background-color: #fdfbf7;
-            border: 1px solid #eee5d4;
-            border-radius: 8px;
-            padding: 1.65rem 1.8rem;
-            margin-top: 0.5rem;
-        }
-        .field-label-bd {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #2c241e;
-            margin-bottom: 0.35rem;
-            display: block;
-        }
-        .input-bd {
-            background-color: #ffffff;
-            border: 1px solid #e7decb;
-            border-radius: 6px;
-            padding: 0.55rem 0.85rem;
-            font-size: 0.88rem;
-            color: #2c241e;
-            width: 100%;
-        }
-        .dialog-card-bd {
-            background-color: #fdfbf7;
-            border: 1px solid #eee5d4;
-            border-radius: 8px;
-            padding: 2rem 2.2rem;
-            max-width: 540px;
-            margin: 2rem auto;
-        }
-        .dialog-title-bd {
-            font-family: Georgia, "Times New Roman", serif;
-            font-size: 1.65rem;
-            color: #2c241e;
-            margin: 0 0 0.65rem 0;
-        }
-        .dialog-text-bd {
-            font-size: 0.86rem;
-            color: #5c4d40;
-            margin-bottom: 1.5rem;
-        }
-        @media (max-width: 767.98px) {
-            .layout-panel { flex-direction: column; }
-            .sidebar-bd {
-                position: static;
-                width: 100%;
-                min-width: 100%;
-                height: auto;
-            }
-            .content-bd { padding: 1.5rem 1rem; }
-        }
     </style>
 </head>
 <body>
-<div class="layout-panel">
+<div class="d-flex min-vh-100">
+    <!-- Barra lateral -->
     <aside class="sidebar-bd">
         <div>
-            <div class="brand-box">
-                <div class="brand-title">BiblioDesk</div>
-                <div class="brand-sub">UN ESPACIO PARA DESCUBRIR</div>
+            <div class="mb-4 px-2">
+                <div class="fs-4 fw-bold text-white">BiblioDesk</div>
+                <div class="small text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.08em; color: #cbbba6;">
+                    Un espacio para descubrir
+                </div>
+                <div class="small text-uppercase mt-3" style="font-size: 0.72rem; letter-spacing: 0.08em; color: #cbbba6;">
+                    Administrador
+                </div>
             </div>
-            <div class="sidebar-label">Administrador</div>
+
             <nav>
-                <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
-                <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
+                <a href="index.php" class="sidebar-link">Inicio</a>
+                <a href="cuentas_personal.php" class="sidebar-link">Cuentas del personal</a>
                 <a href="roles_permisos.php" class="sidebar-link">Roles y permisos</a>
-                <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
-                <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
-                <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
-                <a href="reportes.php" class="sidebar-link <?= $paginaActual === 'reportes' ? 'active' : '' ?>">Reportes</a>
-                <a href="politicas_contenido.php" class="sidebar-link <?= $paginaActual === 'politicas_contenido' ? 'active' : '' ?>">Políticas y contenido</a>
+                <a href="categorias.php" class="sidebar-link">Gestión de categorías</a>
+                <a href="catalogo_supervision.php" class="sidebar-link">Catálogo · supervisión</a>
+                <a href="ejemplares_supervision.php" class="sidebar-link">Ejemplares · supervisión</a>
+                <a href="reportes.php" class="sidebar-link">Reportes</a>
+                <a href="politicas_contenido.php" class="sidebar-link active">Políticas y contenido</a>
                 <a href="mensajes_contacto.php" class="sidebar-link">Mensajes de contacto</a>
                 <a href="mi_perfil.php" class="sidebar-link">Mi perfil</a>
             </nav>
         </div>
+
         <div class="mt-4">
             <a href="../logout.php" class="btn-logout">Cerrar sesión</a>
         </div>
     </aside>
 
-    <div class="main-bd">
-        <header class="topbar-bd">
+    <!-- Contenido principal -->
+    <div class="flex-grow-1 d-flex flex-column">
+        <header class="topbar-bd d-flex justify-content-between align-items-center">
             <span>Políticas y contenido</span>
-            <span><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($rolEtiqueta, ENT_QUOTES, 'UTF-8') ?></span>
+            <span><?= htmlspecialchars($nombreAdmin . ' · ' . $rolAdmin, ENT_QUOTES, 'UTF-8') ?></span>
         </header>
 
-        <main class="content-bd">
-            <?php if ($vistaPublicaSeccion !== ''): ?>
-                <?php $etiquetaPub = $nombresSeccionEtiqueta[$vistaPublicaSeccion] ?? ucfirst($vistaPublicaSeccion); ?>
-                <div class="mb-3">
-                    <a href="politicas_contenido.php" class="btn-crema">Volver a contenido</a>
-                </div>
-                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
-                <h1 class="title-bd"><?= htmlspecialchars($etiquetaPub, ENT_QUOTES, 'UTF-8') ?></h1>
-                <p class="subtitle-bd">Vista de consulta de la sección guardada en la base de datos.</p>
+        <main class="container-fluid px-4 py-4">
+            <div class="kicker-bd mb-1">BiblioDesk · Biblioteca</div>
+            <h1 class="fw-bold mb-1">Políticas y contenido</h1>
+            <p class="text-muted mb-4">Crea y edita preguntas frecuentes, servicios, noticias, ubicación e información legal para el portal público.</p>
 
-                <div class="editor-box-bd">
-                    <?php if ($vistaPublicaSeccion === 'noticias'): ?>
-                        <?php foreach (($contenido['noticias']['items'] ?? []) as $nItem): ?>
-                            <div class="border-bottom pb-3 mb-3">
-                                <h3 class="card-sec-title"><?= htmlspecialchars($nItem['titulo'] ?? '', ENT_QUOTES, 'UTF-8') ?></h3>
-                                <div class="small text-muted mb-2"><?= htmlspecialchars($nItem['tipo_campo'] ?? '', ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($nItem['fecha'] ?? '', ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($nItem['estado'] ?? '', ENT_QUOTES, 'UTF-8') ?></div>
-                                <p class="mb-0"><?= htmlspecialchars($nItem['descripcion'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <?php foreach (($contenido[$vistaPublicaSeccion] ?? []) as $claveCampo => $valorCampo): ?>
-                            <?php if ($claveCampo === 'estado_flujo') continue; ?>
-                            <div class="mb-2">
-                                <strong><?= htmlspecialchars(str_replace('_', ' ', ucfirst((string)$claveCampo)), ENT_QUOTES, 'UTF-8') ?>:</strong>
-                                <span><?= htmlspecialchars((string)$valorCampo, ENT_QUOTES, 'UTF-8') ?></span>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </div>
+            <div class="barra-tabs mb-4">
+                <a href="politicas_contenido.php?tab=preguntas"
+                   class="tab-bd <?= $tabActiva === 'preguntas' ? 'active' : '' ?>">Preguntas frecuentes</a>
+                <a href="politicas_contenido.php?tab=servicios"
+                   class="tab-bd <?= $tabActiva === 'servicios' ? 'active' : '' ?>">Servicios</a>
+                <a href="politicas_contenido.php?tab=noticias"
+                   class="tab-bd <?= $tabActiva === 'noticias' ? 'active' : '' ?>">Noticias</a>
+                <a href="politicas_contenido.php?tab=ubicacion"
+                   class="tab-bd <?= $tabActiva === 'ubicacion' ? 'active' : '' ?>">Ubicación</a>
+                <a href="politicas_contenido.php?tab=legal"
+                   class="tab-bd <?= $tabActiva === 'legal' ? 'active' : '' ?>">Información legal</a>
+            </div>
 
-            <?php elseif ($seccionActiva === ''): ?>
-                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
-                <h1 class="title-bd">Políticas y contenido</h1>
-                <p class="subtitle-bd">Administra la información del sitio público por sección. Revisa los cambios antes de publicarlos.</p>
+            <?php if ($aviso !== ''): ?>
+                <div class="alert alert-success py-2 small"><?= htmlspecialchars($aviso, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
 
-                <div class="banner-bd">
-                    <h2 class="banner-title">Borradores y publicaciones</h2>
-                    <p class="banner-sub">Guardar borrador conserva los cambios para revisión. Publicar actualiza la sección elegida.</p>
-                </div>
-
-                <div class="row g-4">
-                    <?php foreach ($tarjetasSeccion as $t): ?>
-                        <div class="col-md-6">
-                            <div class="card-sec-bd">
-                                <h3 class="card-sec-title"><?= htmlspecialchars($t['titulo'], ENT_QUOTES, 'UTF-8') ?></h3>
-                                <p class="card-sec-desc"><?= htmlspecialchars($t['desc'], ENT_QUOTES, 'UTF-8') ?></p>
-                                <div><span class="badge-publico-bd">Contenido público</span></div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <a href="<?= htmlspecialchars($t['editar_url'], ENT_QUOTES, 'UTF-8') ?>" class="btn-vino">Editar contenido</a>
-                                    <a href="<?= htmlspecialchars($t['publica_url'], ENT_QUOTES, 'UTF-8') ?>" class="btn-crema">Ver página pública</a>
-                                </div>
-                            </div>
-                        </div>
+            <?php if (!empty($errores)): ?>
+                <div class="alert alert-danger py-2 small">
+                    <?php foreach ($errores as $err): ?>
+                        <div><?= htmlspecialchars($err, ENT_QUOTES, 'UTF-8') ?></div>
                     <?php endforeach; ?>
                 </div>
+            <?php endif; ?>
 
-            <?php elseif ($pantallaPaso === 'borrador_guardado'): ?>
-                <?php $etiquetaSec = $nombresSeccionEtiqueta[$seccionActiva] ?? ucfirst($seccionActiva); ?>
-                <div class="dialog-card-bd text-center">
-                    <h1 class="dialog-title-bd">Borrador guardado</h1>
-                    <p class="dialog-text-bd">Los cambios de <?= htmlspecialchars($etiquetaSec, ENT_QUOTES, 'UTF-8') ?> están guardados para revisión. Todavía no se han publicado.</p>
-                    <div class="d-flex flex-column align-items-center gap-2">
-                        <a href="politicas_contenido.php?seccion=<?= urlencode($seccionActiva) ?>" class="btn-vino">Continuar editando</a>
-                        <a href="politicas_contenido.php" class="btn-crema">Volver a contenido</a>
-                    </div>
-                </div>
+            <!--Preguntas frecuentes-->
+            <?php if ($tabActiva === 'preguntas'): ?>
+                <div class="tarjeta-admin mb-4">
+                    <h2 class="h5 fw-bold mb-3">
+                        <?= (int)$faqEditar['ID_PREGUNTA'] > 0 ? 'Editar pregunta frecuente' : 'Nueva pregunta frecuente' ?>
+                    </h2>
+                    <form method="post" action="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq ?>">
+                        <input type="hidden" name="accion" value="guardar_pregunta">
+                        <input type="hidden" name="id_pregunta" value="<?= (int)$faqEditar['ID_PREGUNTA'] ?>">
 
-            <?php elseif ($pantallaPaso === 'revisar_publicar'): ?>
-                <?php $etiquetaSec = $nombresSeccionEtiqueta[$seccionActiva] ?? ucfirst($seccionActiva); ?>
-                <div class="dialog-card-bd text-center">
-                    <h1 class="dialog-title-bd">Revisar antes de publicar</h1>
-                    <p class="dialog-text-bd">
-                        Sección: <?= htmlspecialchars($etiquetaSec, ENT_QUOTES, 'UTF-8') ?><br>
-                        Comprueba los textos, las imágenes y la información institucional. Solo se publicará esta sección.
-                    </p>
-                    <form method="POST" action="politicas_contenido.php?seccion=<?= urlencode($seccionActiva) ?>" class="d-flex flex-column align-items-center gap-2">
-                        <input type="hidden" name="seccion" value="<?= htmlspecialchars($seccionActiva, ENT_QUOTES, 'UTF-8') ?>">
-                        <button type="submit" name="accion" value="confirmar_publicacion" class="btn-vino">Confirmar publicación</button>
-                        <button type="submit" name="accion" value="cancelar_revision" class="btn-crema">Cancelar</button>
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-5">
+                                <label for="categoria_faq" class="form-label small fw-bold">Categoría *</label>
+                                <input type="text" id="categoria_faq" name="categoria_faq" class="form-control"
+                                       value="<?= htmlspecialchars((string)$faqEditar['CATEGORIA'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label for="pregunta_faq" class="form-label small fw-bold">Pregunta *</label>
+                                <input type="text" id="pregunta_faq" name="pregunta_faq" class="form-control"
+                                       value="<?= htmlspecialchars((string)$faqEditar['PREGUNTA'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <label for="estado_faq" class="form-label small fw-bold">Estado</label>
+                                <select id="estado_faq" name="estado_faq" class="form-select">
+                                    <option value="ACTIVO" <?= $faqEditar['ESTADO'] === 'ACTIVO' ? 'selected' : '' ?>>Activo</option>
+                                    <option value="INACTIVO" <?= $faqEditar['ESTADO'] === 'INACTIVO' ? 'selected' : '' ?>>Inactivo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="respuesta_faq" class="form-label small fw-bold">Respuesta *</label>
+                            <textarea id="respuesta_faq" name="respuesta_faq" rows="3" class="form-control" required><?= htmlspecialchars((string)$faqEditar['RESPUESTA'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn-vino-bd">Guardar pregunta</button>
+                            <?php if ((int)$faqEditar['ID_PREGUNTA'] > 0): ?>
+                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq ?>" class="btn-crema-bd">Cancelar edición</a>
+                            <?php endif; ?>
+                        </div>
                     </form>
                 </div>
 
-            <?php elseif ($pantallaPaso === 'contenido_publicado'): ?>
-                <?php $etiquetaSec = $nombresSeccionEtiqueta[$seccionActiva] ?? ucfirst($seccionActiva); ?>
-                <div class="dialog-card-bd text-center">
-                    <h1 class="dialog-title-bd">Contenido publicado</h1>
-                    <p class="dialog-text-bd">La sección <?= htmlspecialchars($etiquetaSec, ENT_QUOTES, 'UTF-8') ?> quedó publicada en este recorrido. Puedes volver al editor o revisar el sitio público.</p>
-                    <div class="d-flex flex-column align-items-center gap-2">
-                        <a href="politicas_contenido.php" class="btn-vino">Volver a contenido</a>
-                        <a href="politicas_contenido.php?seccion=<?= urlencode($seccionActiva) ?>" class="btn-crema">Seguir editando</a>
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Preguntas registradas</h2>
+                        <span class="small text-muted">
+                            Página <?= $paginaFaq ?> de <?= $totalPaginasFaq ?> (<?= $totalPreguntasFaq ?> en total)
+                        </span>
                     </div>
-                </div>
 
-            <?php else: ?>
-                <?php
-                $titulosEditor = [
-                    'nosotros' => ['Editar Nosotros', 'Identidad de la biblioteca, historia, misión, visión y objetivos.'],
-                    'servicios' => ['Editar Servicios', 'Servicios bibliotecarios, horarios, normas y preguntas frecuentes.'],
-                    'contacto' => ['Editar Contacto', 'Ubicación, medios de contacto y datos del pie de página.'],
-                    'politicas' => ['Editar Políticas y préstamos', 'Plazos, requisitos, reglamento, privacidad y condiciones de uso.'],
-                ];
-                $metaSec = $titulosEditor[$seccionActiva];
-                $datosSec = $contenido[$seccionActiva];
-                ?>
-                <div class="mb-3">
-                    <a href="politicas_contenido.php" class="btn-crema">Volver a contenido</a>
-                </div>
-                <div class="kicker-bd">BiblioDesk · Biblioteca</div>
-                <h1 class="title-bd"><?= htmlspecialchars($metaSec[0], ENT_QUOTES, 'UTF-8') ?></h1>
-                <p class="subtitle-bd mb-2"><?= htmlspecialchars($metaSec[1], ENT_QUOTES, 'UTF-8') ?></p>
-                <div class="mb-3">
-                    <span class="badge-publico-bd"><?= htmlspecialchars($datosSec['estado_flujo'] ?? 'Borrador · Pendiente de publicación', ENT_QUOTES, 'UTF-8') ?></span>
-                </div>
+                    <div class="table-responsive">
+                        <table class="table tabla-bd align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Categoría</th>
+                                    <th>Pregunta</th>
+                                    <th>Estado</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!empty($preguntasLista)): ?>
+                                    <?php foreach ($preguntasLista as $p): ?>
+                                        <tr>
+                                            <td class="small"><?= htmlspecialchars((string)$p['CATEGORIA'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td>
+                                                <div class="fw-semibold small"><?= htmlspecialchars((string)$p['PREGUNTA'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                <div class="text-muted small"><?= htmlspecialchars((string)$p['RESPUESTA'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            </td>
+                                            <td class="small"><?= htmlspecialchars((string)$p['ESTADO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td>
+                                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq ?>&editar_faq=<?= (int)$p['ID_PREGUNTA'] ?>"
+                                                   class="btn-crema-bd py-1 px-3 small">Editar</a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted small py-3">No hay preguntas registradas.</td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
 
-                <form method="POST" action="politicas_contenido.php?seccion=<?= urlencode($seccionActiva) ?>" class="editor-box-bd">
-                    <input type="hidden" name="seccion" value="<?= htmlspecialchars($seccionActiva, ENT_QUOTES, 'UTF-8') ?>">
+                    <?php if ($totalPaginasFaq > 1): ?>
+                        <nav aria-label="Paginación de preguntas frecuentes" class="mt-3 d-flex flex-wrap gap-2">
+                            <?php if ($paginaFaq > 1): ?>
+                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq - 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Anterior</a>
+                            <?php endif; ?>
 
-                    <?php if ($seccionActiva === 'nosotros'): ?>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Título de la página</label>
-                                <input type="text" name="titulo_pagina" class="input-bd" value="<?= htmlspecialchars($datosSec['titulo_pagina'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Subtítulo</label>
-                                <input type="text" name="subtitulo" class="input-bd" value="<?= htmlspecialchars($datosSec['subtitulo'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Nombre de la biblioteca</label>
-                                <input type="text" name="nombre_biblioteca" class="input-bd" value="<?= htmlspecialchars($datosSec['nombre_biblioteca'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Localidad</label>
-                                <input type="text" name="localidad" class="input-bd" value="<?= htmlspecialchars($datosSec['localidad'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">¿Quiénes somos?</label>
-                                <input type="text" name="quienes_somos" class="input-bd" value="<?= htmlspecialchars($datosSec['quienes_somos'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Historia de la biblioteca</label>
-                                <input type="text" name="historia" class="input-bd" value="<?= htmlspecialchars($datosSec['historia'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Misión</label>
-                                <input type="text" name="mision" class="input-bd" value="<?= htmlspecialchars($datosSec['mision'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Visión</label>
-                                <input type="text" name="vision" class="input-bd" value="<?= htmlspecialchars($datosSec['vision'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Objetivos</label>
-                                <input type="text" name="objetivos" class="input-bd" value="<?= htmlspecialchars($datosSec['objetivos'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                        </div>
-                    <?php elseif ($seccionActiva === 'servicios'): ?>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Título de la página</label>
-                                <input type="text" name="titulo_pagina" class="input-bd" value="<?= htmlspecialchars($datosSec['titulo_pagina'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Subtítulo</label>
-                                <input type="text" name="subtitulo" class="input-bd" value="<?= htmlspecialchars($datosSec['subtitulo'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Cómo solicitar un libro</label>
-                                <input type="text" name="como_solicitar" class="input-bd" value="<?= htmlspecialchars($datosSec['como_solicitar'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Horarios de atención</label>
-                                <input type="text" name="horarios" class="input-bd" value="<?= htmlspecialchars($datosSec['horarios'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Servicios bibliotecarios</label>
-                                <input type="text" name="servicios_bib" class="input-bd" value="<?= htmlspecialchars($datosSec['servicios_bib'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Normas de uso</label>
-                                <input type="text" name="normas_uso" class="input-bd" value="<?= htmlspecialchars($datosSec['normas_uso'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Pregunta frecuente</label>
-                                <input type="text" name="pregunta_frecuente" class="input-bd" value="<?= htmlspecialchars($datosSec['pregunta_frecuente'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Respuesta</label>
-                                <input type="text" name="respuesta_faq" class="input-bd" value="<?= htmlspecialchars($datosSec['respuesta_faq'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                        </div>
-                    <?php elseif ($seccionActiva === 'contacto'): ?>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Nombre de la biblioteca</label>
-                                <input type="text" name="nombre_biblioteca" class="input-bd" value="<?= htmlspecialchars($datosSec['nombre_biblioteca'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Dirección</label>
-                                <input type="text" name="direccion" class="input-bd" value="<?= htmlspecialchars($datosSec['direccion'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Municipio y estado</label>
-                                <input type="text" name="municipio_estado" class="input-bd" value="<?= htmlspecialchars($datosSec['municipio_estado'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Teléfono</label>
-                                <input type="text" name="telefono" class="input-bd" value="<?= htmlspecialchars($datosSec['telefono'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Correo electrónico</label>
-                                <input type="text" name="correo" class="input-bd" value="<?= htmlspecialchars($datosSec['correo'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Enlace del mapa</label>
-                                <input type="text" name="enlace_mapa" class="input-bd" value="<?= htmlspecialchars($datosSec['enlace_mapa'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Redes sociales</label>
-                                <input type="text" name="redes_sociales" class="input-bd" value="<?= htmlspecialchars($datosSec['redes_sociales'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                        </div>
-                    <?php elseif ($seccionActiva === 'politicas'): ?>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Días de préstamo</label>
-                                <input type="text" name="dias_prestamo" class="input-bd" value="<?= htmlspecialchars($datosSec['dias_prestamo'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Máximo de préstamos por lector</label>
-                                <input type="text" name="max_prestamos" class="input-bd" value="<?= htmlspecialchars($datosSec['max_prestamos'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="field-label-bd">Días para recoger una solicitud aprobada</label>
-                                <input type="text" name="dias_recoger" class="input-bd" value="<?= htmlspecialchars($datosSec['dias_recoger'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Requisitos de préstamo</label>
-                                <input type="text" name="requisitos" class="input-bd" value="<?= htmlspecialchars($datosSec['requisitos'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Reglamento de préstamos</label>
-                                <input type="text" name="reglamento" class="input-bd" value="<?= htmlspecialchars($datosSec['reglamento'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Aviso de privacidad</label>
-                                <input type="text" name="aviso_privacidad" class="input-bd" value="<?= htmlspecialchars($datosSec['aviso_privacidad'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                            <div class="col-12">
-                                <label class="field-label-bd">Políticas de uso</label>
-                                <input type="text" name="politicas_uso" class="input-bd" value="<?= htmlspecialchars($datosSec['politicas_uso'], ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                        </div>
+                            <?php for ($i = 1; $i <= $totalPaginasFaq; $i++): ?>
+                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $i ?>"
+                                   class="<?= $i === $paginaFaq ? 'btn-vino-bd' : 'btn-crema-bd' ?> py-1 px-3 small">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($paginaFaq < $totalPaginasFaq): ?>
+                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq + 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Siguiente</a>
+                            <?php endif; ?>
+                        </nav>
                     <?php endif; ?>
+                </div>
 
-                    <div class="d-flex flex-wrap gap-2 mt-4">
-                        <button type="submit" name="accion" value="guardar" class="btn-crema">Guardar borrador</button>
-                        <button type="submit" name="accion" value="vista_previa" class="btn-crema">Vista previa</button>
-                        <button type="submit" name="accion" value="revisar_publicar" class="btn-vino">Revisar y publicar</button>
-                    </div>
-                </form>
+            <!--Servicios-->
+            <?php elseif ($tabActiva === 'servicios'): ?>
+                <div class="tarjeta-admin mb-4">
+                    <h2 class="h5 fw-bold mb-3">
+                        <?= (int)$srvEditar['ID_SERVICIO'] > 0 ? 'Editar servicio' : 'Nuevo servicio' ?>
+                    </h2>
+                    <form method="post" action="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv ?>">
+                        <input type="hidden" name="accion" value="guardar_servicio">
+                        <input type="hidden" name="id_servicio" value="<?= (int)$srvEditar['ID_SERVICIO'] ?>">
 
-                <?php if ($pantallaPaso === 'vista_previa'): ?>
-                    <div class="editor-box-bd mt-4">
-                        <h3 class="card-sec-title">Vista previa · <?= htmlspecialchars($metaSec[0], ENT_QUOTES, 'UTF-8') ?></h3>
-                        <?php foreach ($datosSec as $k => $v): ?>
-                            <?php if ($k === 'estado_flujo') continue; ?>
-                            <div class="mb-2">
-                                <strong><?= htmlspecialchars(str_replace('_', ' ', ucfirst((string)$k)), ENT_QUOTES, 'UTF-8') ?>:</strong>
-                                <span><?= htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8') ?></span>
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-5">
+                                <label for="titulo_srv" class="form-label small fw-bold">Título del servicio *</label>
+                                <input type="text" id="titulo_srv" name="titulo_srv" class="form-control"
+                                       value="<?= htmlspecialchars((string)$srvEditar['TITULO'], ENT_QUOTES, 'UTF-8') ?>" required>
                             </div>
-                        <?php endforeach; ?>
+                            <div class="col-12 col-md-5">
+                                <label for="categoria_srv" class="form-label small fw-bold">Categoría *</label>
+                                <select id="categoria_srv" name="categoria_srv" class="form-select" required>
+                                    <?php foreach ($categoriasServiciosOpciones as $opCat): ?>
+                                        <option value="<?= htmlspecialchars($opCat, ENT_QUOTES, 'UTF-8') ?>"
+                                            <?= (string)$srvEditar['CATEGORIA'] === $opCat ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($opCat, ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <label for="estado_srv" class="form-label small fw-bold">Estado</label>
+                                <select id="estado_srv" name="estado_srv" class="form-select">
+                                    <option value="ACTIVO" <?= $srvEditar['ESTADO'] === 'ACTIVO' ? 'selected' : '' ?>>Activo</option>
+                                    <option value="INACTIVO" <?= $srvEditar['ESTADO'] === 'INACTIVO' ? 'selected' : '' ?>>Inactivo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="descripcion_srv" class="form-label small fw-bold">Descripción *</label>
+                            <textarea id="descripcion_srv" name="descripcion_srv" rows="3" class="form-control" required><?= htmlspecialchars((string)$srvEditar['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn-vino-bd">Guardar servicio</button>
+                            <?php if ((int)$srvEditar['ID_SERVICIO'] > 0): ?>
+                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv ?>" class="btn-crema-bd">Cancelar edición</a>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Servicios registrados</h2>
+                        <span class="small text-muted">
+                            Página <?= $paginaSrv ?> de <?= $totalPaginasSrv ?> (<?= $totalServicios ?> en total)
+                        </span>
                     </div>
-                <?php endif; ?>
+
+                    <div class="table-responsive">
+                        <table class="table tabla-bd align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Servicio</th>
+                                    <th>Categoría</th>
+                                    <th>Estado</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!empty($serviciosLista)): ?>
+                                    <?php foreach ($serviciosLista as $s): ?>
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold small"><?= htmlspecialchars((string)$s['TITULO'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                <div class="text-muted small"><?= htmlspecialchars((string)$s['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            </td>
+                                            <td class="small"><?= htmlspecialchars((string)$s['CATEGORIA'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td class="small"><?= htmlspecialchars((string)$s['ESTADO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td>
+                                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv ?>&editar_srv=<?= (int)$s['ID_SERVICIO'] ?>"
+                                                   class="btn-crema-bd py-1 px-3 small">Editar</a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted small py-3">No hay servicios registrados.</td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <?php if ($totalPaginasSrv > 1): ?>
+                        <nav aria-label="Paginación de servicios" class="mt-3 d-flex flex-wrap gap-2">
+                            <?php if ($paginaSrv > 1): ?>
+                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv - 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($i = 1; $i <= $totalPaginasSrv; $i++): ?>
+                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $i ?>"
+                                   class="<?= $i === $paginaSrv ? 'btn-vino-bd' : 'btn-crema-bd' ?> py-1 px-3 small">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($paginaSrv < $totalPaginasSrv): ?>
+                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv + 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Siguiente</a>
+                            <?php endif; ?>
+                        </nav>
+                    <?php endif; ?>
+                </div>
+
+            <!--noticias-->
+            <?php elseif ($tabActiva === 'noticias'): ?>
+                <div class="tarjeta-admin mb-4">
+                    <h2 class="h5 fw-bold mb-3">
+                        <?= (int)$notEditar['ID_NOTICIA'] > 0 ? 'Editar noticia o actividad' : 'Nueva noticia o actividad' ?>
+                    </h2>
+                    <form method="post" action="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot ?>" enctype="multipart/form-data">
+                        <input type="hidden" name="accion" value="guardar_noticia">
+                        <input type="hidden" name="id_noticia" value="<?= (int)$notEditar['ID_NOTICIA'] ?>">
+                        <input type="hidden" name="imagen_actual_not" value="<?= htmlspecialchars((string)$notEditar['IMAGEN'], ENT_QUOTES, 'UTF-8') ?>">
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label for="titulo_not" class="form-label small fw-bold">Título de la noticia o actividad *</label>
+                                <input type="text" id="titulo_not" name="titulo_not" class="form-control"
+                                       placeholder="Ej. Charlas y actividades culturales"
+                                       value="<?= htmlspecialchars((string)$notEditar['TITULO'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="imagen_not" class="form-label small fw-bold">Fotografía (JPG, PNG o WEBP)</label>
+                                <input type="file" id="imagen_not" name="imagen_not" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <label for="estado_not" class="form-label small fw-bold">Estado</label>
+                                <select id="estado_not" name="estado_not" class="form-select">
+                                    <option value="ACTIVO" <?= $notEditar['ESTADO'] === 'ACTIVO' ? 'selected' : '' ?>>Activo</option>
+                                    <option value="INACTIVO" <?= $notEditar['ESTADO'] === 'INACTIVO' ? 'selected' : '' ?>>Inactivo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($notEditar['IMAGEN'])): ?>
+                            <div class="mb-3 d-flex align-items-center gap-3">
+                                <img src="../../<?= htmlspecialchars((string)$notEditar['IMAGEN'], ENT_QUOTES, 'UTF-8') ?>"
+                                     alt="Vista previa" class="thumb-noticia">
+                                <span class="small text-muted">Imagen actual guardada. Sube otra solo si deseas reemplazarla.</span>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="mb-3">
+                            <label for="descripcion_not" class="form-label small fw-bold">Descripción *</label>
+                            <textarea id="descripcion_not" name="descripcion_not" rows="3" class="form-control"
+                                      placeholder="Redacta el texto que aparecerá en la tarjeta pública..." required><?= htmlspecialchars((string)$notEditar['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn-vino-bd">Guardar noticia</button>
+                            <?php if ((int)$notEditar['ID_NOTICIA'] > 0): ?>
+                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot ?>" class="btn-crema-bd">Cancelar edición</a>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="tarjeta-admin">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <h2 class="h5 fw-bold mb-0">Noticias y actividades registradas</h2>
+                        <span class="small text-muted">
+                            Página <?= $paginaNot ?> de <?= $totalPaginasNot ?> (<?= $totalNoticias ?> en total)
+                        </span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table tabla-bd align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Imagen</th>
+                                    <th>Noticia / Actividad</th>
+                                    <th>Estado</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!empty($noticiasLista)): ?>
+                                    <?php foreach ($noticiasLista as $n): ?>
+                                        <tr>
+                                            <td style="width: 105px;">
+                                                <?php if (!empty($n['IMAGEN'])): ?>
+                                                    <img src="../../<?= htmlspecialchars((string)$n['IMAGEN'], ENT_QUOTES, 'UTF-8') ?>"
+                                                         alt="<?= htmlspecialchars((string)$n['TITULO'], ENT_QUOTES, 'UTF-8') ?>"
+                                                         class="thumb-noticia">
+                                                <?php else: ?>
+                                                    <div class="thumb-noticia d-flex align-items-center justify-content-center bg-light text-muted small">
+                                                        Sin foto
+                                                    </div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold small"><?= htmlspecialchars((string)$n['TITULO'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                <div class="text-muted small"><?= htmlspecialchars((string)$n['DESCRIPCION'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            </td>
+                                            <td class="small"><?= htmlspecialchars((string)$n['ESTADO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td>
+                                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot ?>&editar_not=<?= (int)$n['ID_NOTICIA'] ?>"
+                                                   class="btn-crema-bd py-1 px-3 small">Editar</a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted small py-3">No hay noticias registradas.</td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <?php if ($totalPaginasNot > 1): ?>
+                        <nav aria-label="Paginación de noticias" class="mt-3 d-flex flex-wrap gap-2">
+                            <?php if ($paginaNot > 1): ?>
+                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot - 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Anterior</a>
+                            <?php endif; ?>
+
+                            <?php for ($i = 1; $i <= $totalPaginasNot; $i++): ?>
+                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $i ?>"
+                                   class="<?= $i === $paginaNot ? 'btn-vino-bd' : 'btn-crema-bd' ?> py-1 px-3 small">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <?php if ($paginaNot < $totalPaginasNot): ?>
+                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot + 1 ?>"
+                                   class="btn-crema-bd py-1 px-3 small">Siguiente</a>
+                            <?php endif; ?>
+                        </nav>
+                    <?php endif; ?>
+                </div>
+
+            <!-- ============================================================= -->
+            <!-- PESTAÑA 4: UBICACIÓN                                          -->
+            <!-- ============================================================= -->
+            <?php elseif ($tabActiva === 'ubicacion'): ?>
+                <div class="tarjeta-admin">
+                    <h2 class="h5 fw-bold mb-3">Editar ubicación</h2>
+                    <form method="post" action="politicas_contenido.php?tab=ubicacion">
+                        <input type="hidden" name="accion" value="guardar_ubicacion">
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label for="nombre_biblioteca" class="form-label small fw-bold">Nombre de la biblioteca *</label>
+                                <input type="text" id="nombre_biblioteca" name="nombre_biblioteca" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['NOMBRE_BIBLIOTECA'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="subtitulo_ubi" class="form-label small fw-bold">Subtítulo / denominación</label>
+                                <input type="text" id="subtitulo_ubi" name="subtitulo_ubi" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['SUBTITULO'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label for="direccion_ubi" class="form-label small fw-bold">Dirección *</label>
+                                <input type="text" id="direccion_ubi" name="direccion_ubi" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['DIRECCION'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="municipio_estado" class="form-label small fw-bold">Municipio y estado</label>
+                                <input type="text" id="municipio_estado" name="municipio_estado" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['MUNICIPIO_ESTADO'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-4">
+                                <label for="telefono_ubi" class="form-label small fw-bold">Teléfono</label>
+                                <input type="text" id="telefono_ubi" name="telefono_ubi" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['TELEFONO'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="correo_ubi" class="form-label small fw-bold">Correo electrónico</label>
+                                <input type="text" id="correo_ubi" name="correo_ubi" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['CORREO'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="estado_publicacion" class="form-label small fw-bold">Estado de publicación</label>
+                                <select id="estado_publicacion" name="estado_publicacion" class="form-select">
+                                    <option value="PUBLICADO" <?= $ubicacionData['ESTADO_PUBLICACION'] === 'PUBLICADO' ? 'selected' : '' ?>>Publicado</option>
+                                    <option value="BORRADOR" <?= $ubicacionData['ESTADO_PUBLICACION'] === 'BORRADOR' ? 'selected' : '' ?>>Borrador</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label for="enlace_mapa" class="form-label small fw-bold">Enlace del mapa</label>
+                                <input type="text" id="enlace_mapa" name="enlace_mapa" class="form-control"
+                                       placeholder="Pega la URL larga de Google Maps o coordenadas (ej. 21.1419, -98.4193)"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['ENLACE_MAPA'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="redes_sociales" class="form-label small fw-bold">Redes sociales</label>
+                                <input type="text" id="redes_sociales" name="redes_sociales" class="form-control"
+                                       value="<?= htmlspecialchars((string)$ubicacionData['REDES_SOCIALES'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold d-block">Vista previa en el mapa</label>
+                            <div id="mapaPreviewUbicacion" style="height: 290px; width: 100%; border-radius: 10px; border: 1px solid #e2d5b8; overflow: hidden;"></div>
+                            <div id="estadoMapaPreview" class="form-text small text-muted mt-1">
+                                Pega la URL completa de Google Maps, escribe coordenadas o haz clic en el mapa para fijar el punto exacto.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="cuerpo_ubi" class="form-label small fw-bold">Descripción / mensaje</label>
+                            <textarea id="cuerpo_ubi" name="cuerpo_ubi" rows="2" class="form-control"><?= htmlspecialchars((string)$ubicacionData['CUERPO'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <button type="submit" class="btn-vino-bd">Guardar ubicación</button>
+                    </form>
+                </div>
+
+                <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    const mapEl = document.getElementById('mapaPreviewUbicacion');
+                    const inputEnlace = document.getElementById('enlace_mapa');
+                    const inputDireccion = document.getElementById('direccion_ubi');
+                    const inputMunicipio = document.getElementById('municipio_estado');
+                    const estadoEl = document.getElementById('estadoMapaPreview');
+
+                    if (!mapEl || !inputEnlace || typeof L === 'undefined') return;
+
+                    const latInicial = 21.1419;
+                    const lngInicial = -98.4193;
+
+                    const mapa = L.map('mapaPreviewUbicacion').setView([latInicial, lngInicial], 15);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '&copy; OpenStreetMap'
+                    }).addTo(mapa);
+
+                    const marcador = L.marker([latInicial, lngInicial], { draggable: true }).addTo(mapa);
+                    let timerBusqueda = null;
+
+                    function extraerCoordenadas(texto) {
+                        if (!texto) return null;
+
+                        let limpio = texto;
+                        try {
+                            limpio = decodeURIComponent(texto);
+                        } catch (e) {
+                            limpio = texto;
+                        }
+
+                        const patrones = [
+                            /@(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+                            /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+                            /[?&](?:q|query|ll|center|sll)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/i,
+                            /mlat=(-?\d+\.\d+).*?mlon=(-?\d+\.\d+)/i,
+                            /#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/i,
+                            /(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/
+                        ];
+
+                        for (const patron of patrones) {
+                            const match = limpio.match(patron);
+                            if (match) {
+                                const lat = parseFloat(match[1]);
+                                const lng = parseFloat(match[2]);
+                                if (!Number.isNaN(lat) && !Number.isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                                    return { lat, lng };
+                                }
+                            }
+                        }
+                        return null;
+                    }
+
+                    function actualizarCoordenadas(lat, lng, mensaje, actualizarInput) {
+                        marcador.setLatLng([lat, lng]);
+                        mapa.setView([lat, lng], 16);
+                        if (actualizarInput) {
+                            inputEnlace.value = 'https://www.google.com/maps?q=' + lat.toFixed(6) + ',' + lng.toFixed(6);
+                        }
+                        if (estadoEl && mensaje) {
+                            estadoEl.textContent = mensaje;
+                        }
+                    }
+
+                    function buscarPorTexto(texto) {
+                        fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(texto))
+                            .then(function (resp) { return resp.ok ? resp.json() : []; })
+                            .then(function (datos) {
+                                if (Array.isArray(datos) && datos.length > 0) {
+                                    const lat = parseFloat(datos[0].lat);
+                                    const lon = parseFloat(datos[0].lon);
+                                    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                                        actualizarCoordenadas(lat, lon, 'Ubicación encontrada: ' + (datos[0].display_name || texto), false);
+                                        return;
+                                    }
+                                }
+                                if (estadoEl) {
+                                    estadoEl.textContent = 'No se encontraron coordenadas automáticas. Pega la URL completa de Google Maps (con @lat,lng) o haz clic directo en el mapa.';
+                                }
+                            })
+                            .catch(function () {
+                                if (estadoEl) {
+                                    estadoEl.textContent = 'Haz clic directo en el mapa o arrastra el marcador para elegir el punto exacto.';
+                                }
+                            });
+                    }
+
+                    function sincronizarMapa() {
+                        const enlaceVal = (inputEnlace.value || '').trim();
+                        const coordsEnlace = extraerCoordenadas(enlaceVal);
+
+                        if (coordsEnlace) {
+                            actualizarCoordenadas(
+                                coordsEnlace.lat,
+                                coordsEnlace.lng,
+                                'Coordenadas detectadas: ' + coordsEnlace.lat.toFixed(6) + ', ' + coordsEnlace.lng.toFixed(6),
+                                false
+                            );
+                            return;
+                        }
+
+                        if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(enlaceVal)) {
+                            if (estadoEl) {
+                                estadoEl.textContent = 'Detectado enlace corto de Google Maps: ábrelo en el navegador y pega la URL larga de la barra de direcciones (la que tiene @lat,lng) o haz clic en el mapa.';
+                            }
+                            return;
+                        }
+
+                        const dirVal = (inputDireccion ? inputDireccion.value : '').trim();
+                        const munVal = (inputMunicipio ? inputMunicipio.value : '').trim();
+                        const consulta = (enlaceVal !== '' && !/^https?:\/\//i.test(enlaceVal))
+                            ? enlaceVal
+                            : [dirVal, munVal].filter(Boolean).join(', ');
+
+                        if (consulta !== '') {
+                            clearTimeout(timerBusqueda);
+                            timerBusqueda = setTimeout(function () {
+                                buscarPorTexto(consulta);
+                            }, 500);
+                        }
+                    }
+
+                    mapa.on('click', function (e) {
+                        actualizarCoordenadas(
+                            e.latlng.lat,
+                            e.latlng.lng,
+                            'Punto seleccionado manualmente: ' + e.latlng.lat.toFixed(6) + ', ' + e.latlng.lng.toFixed(6),
+                            true
+                        );
+                    });
+
+                    marcador.on('dragend', function () {
+                        const pos = marcador.getLatLng();
+                        actualizarCoordenadas(
+                            pos.lat,
+                            pos.lng,
+                            'Marcador movido a: ' + pos.lat.toFixed(6) + ', ' + pos.lng.toFixed(6),
+                            true
+                        );
+                    });
+
+                    inputEnlace.addEventListener('input', sincronizarMapa);
+                    inputEnlace.addEventListener('paste', function () {
+                        setTimeout(sincronizarMapa, 50);
+                    });
+                    inputEnlace.addEventListener('change', sincronizarMapa);
+                    if (inputDireccion) inputDireccion.addEventListener('change', sincronizarMapa);
+                    if (inputMunicipio) inputMunicipio.addEventListener('change', sincronizarMapa);
+
+                    if ((inputEnlace.value || '').trim() !== '') {
+                        sincronizarMapa();
+                    }
+                });
+                </script>
+
+            <!--Informacion ilegal-->
+            <?php else: ?>
+                <div class="tarjeta-admin">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <a href="politicas_contenido.php?tab=legal&doc=condiciones"
+                           class="btn-crema-bd <?= $docLegalClave === 'condiciones' ? 'bg-dark text-white' : '' ?>">Condiciones de uso</a>
+                        <a href="politicas_contenido.php?tab=legal&doc=reglamento"
+                           class="btn-crema-bd <?= $docLegalClave === 'reglamento' ? 'bg-dark text-white' : '' ?>">Reglamento</a>
+                        <a href="politicas_contenido.php?tab=legal&doc=privacidad"
+                           class="btn-crema-bd <?= $docLegalClave === 'privacidad' ? 'bg-dark text-white' : '' ?>">Aviso de privacidad</a>
+                    </div>
+
+                    <form method="post" action="politicas_contenido.php?tab=legal&doc=<?= urlencode($docLegalClave) ?>">
+                        <input type="hidden" name="accion" value="guardar_legal">
+                        <input type="hidden" name="clave_legal" value="<?= htmlspecialchars($docLegalClave, ENT_QUOTES, 'UTF-8') ?>">
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-5">
+                                <label for="titulo_legal" class="form-label small fw-bold">Título *</label>
+                                <input type="text" id="titulo_legal" name="titulo_legal" class="form-control"
+                                       value="<?= htmlspecialchars((string)$legalData['TITULO'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label for="subtitulo_legal" class="form-label small fw-bold">Subtítulo</label>
+                                <input type="text" id="subtitulo_legal" name="subtitulo_legal" class="form-control"
+                                       value="<?= htmlspecialchars((string)$legalData['SUBTITULO'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <label for="estado_legal" class="form-label small fw-bold">Estado</label>
+                                <select id="estado_legal" name="estado_legal" class="form-select">
+                                    <option value="PUBLICADO" <?= $legalData['ESTADO_PUBLICACION'] === 'PUBLICADO' ? 'selected' : '' ?>>Publicado</option>
+                                    <option value="BORRADOR" <?= $legalData['ESTADO_PUBLICACION'] === 'BORRADOR' ? 'selected' : '' ?>>Borrador</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="cuerpo_legal" class="form-label small fw-bold">Contenido *</label>
+                            <textarea id="cuerpo_legal" name="cuerpo_legal" rows="10" class="form-control" required><?= htmlspecialchars((string)$legalData['CUERPO'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <button type="submit" class="btn-vino-bd">Guardar documento</button>
+                    </form>
+                </div>
             <?php endif; ?>
         </main>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </body>
 </html>
