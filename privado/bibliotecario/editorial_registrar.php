@@ -4,40 +4,72 @@ require __DIR__ . '/_acceso.php';
 $pagina = 'editoriales.php';
 $titulo = 'Gestión de editoriales';
 $descripcion = 'Consulta y organiza los registros de la biblioteca.';
-$estados = ['ACTIVO' => 'Activo', 'INACTIVO' => 'Inactivo'];
 $error = '';
 $idEditorial = bd_id($_GET, 'id');
-$editorial = ['NOMBRE_EDITORIAL' => '', 'PAIS' => '', 'ESTADO' => 'ACTIVO'];
+$paisPredeterminado = 'México';
+$paises = ['México'];
+
+$editorial = ['NOMBRE_EDITORIAL' => '', 'PAIS' => $paisPredeterminado];
 if (isset($_GET['id'])) {
-    $str = "SELECT NOMBRE_EDITORIAL, PAIS, ESTADO FROM EDITORIAL WHERE ID_EDITORIAL = ?";
+    $str = "SELECT NOMBRE_EDITORIAL, PAIS FROM EDITORIAL WHERE ID_EDITORIAL = ?";
     $editorial = $idEditorial ? bd_fila($conexion, $str, 'i', $idEditorial) : null;
     if (!$editorial) {
         http_response_code(404);
         $error = 'La editorial no existe.';
+    } else {
+        $editorial['PAIS'] = trim((string) $editorial['PAIS']) ?: $paisPredeterminado;
+        // Conserva el país de un registro anterior aunque el catálogo use otro nombre.
+        if (!in_array($editorial['PAIS'], $paises, true)) {
+            $paises[] = $editorial['PAIS'];
+        }
     }
 }
 
 if ($editorial && $_SERVER['REQUEST_METHOD'] === 'POST') {
     bd_validar_csrf();
-    $nombreEditorial = bd_texto($_POST, 'nombre');
+    $nombreEditorial = trim(preg_replace('/\s+/u', ' ', bd_texto($_POST, 'nombre')) ?? '');
     $pais = bd_texto($_POST, 'pais');
-    $estado = bd_texto($_POST, 'estado');
-    $editorial = ['NOMBRE_EDITORIAL' => $nombreEditorial, 'PAIS' => $pais, 'ESTADO' => $estado];
-    if ($nombreEditorial === '' || bd_longitud($nombreEditorial) > 150 || bd_longitud($pais) > 80 || !isset($estados[$estado])) {
-        $error = 'Revisa el nombre de la editorial, el país y el estado.';
+    $editorial['NOMBRE_EDITORIAL'] = $nombreEditorial;
+    if ($nombreEditorial === '' || bd_longitud($nombreEditorial) > 150 || !in_array($pais, $paises, true)) {
+        $error = 'Escribe el nombre de la editorial y elige un país del catálogo.';
     } else {
-        $pais = $pais === '' ? null : $pais;
+        $editorial['PAIS'] = $pais;
+        $bloqueo = false;
         try {
-            if ($idEditorial) {
-                $str = "UPDATE EDITORIAL SET NOMBRE_EDITORIAL = ?, PAIS = ?, ESTADO = ? WHERE ID_EDITORIAL = ?";
-                bd_consulta($conexion, $str, 'sssi', $nombreEditorial, $pais, $estado, $idEditorial);
-                bd_aviso('La editorial se actualizó correctamente.', 'editoriales.php');
+            // Serializa la validación y el guardado de editoriales en este módulo.
+            $claveBloqueo = "SHA2(CONCAT(DATABASE(), ':bibliodesk:editoriales'), 256)";
+            $bloqueo = (int) bd_fila($conexion, "SELECT GET_LOCK($claveBloqueo, 5) AS BLOQUEO")['BLOQUEO'] === 1;
+            if (!$bloqueo) {
+                throw new DomainException('El registro de editoriales está ocupado. Inténtalo de nuevo.');
             }
-            $str = "INSERT INTO EDITORIAL (NOMBRE_EDITORIAL, PAIS, ESTADO) VALUES (?, ?, ?)";
-            bd_consulta($conexion, $str, 'sss', $nombreEditorial, $pais, $estado);
-            bd_aviso('La editorial se registró correctamente.', 'editoriales.php');
-        } catch (mysqli_sql_exception $excepcion) {
-            $error = bd_error($excepcion);
+
+            $str = "SELECT ID_EDITORIAL FROM EDITORIAL
+                    WHERE REGEXP_REPLACE(TRIM(NOMBRE_EDITORIAL), '[[:space:]]+', ' ') = ?
+                    AND COALESCE(NULLIF(TRIM(PAIS), ''), ?) = ?
+                    AND ID_EDITORIAL <> ?
+                    LIMIT 1";
+            if (bd_fila($conexion, $str, 'sssi', $nombreEditorial, $paisPredeterminado, $pais, $idEditorial)) {
+                throw new DomainException('Ya existe una editorial con ese nombre y país.');
+            }
+
+            if ($idEditorial) {
+                $str = "UPDATE EDITORIAL SET NOMBRE_EDITORIAL = ?, PAIS = ? WHERE ID_EDITORIAL = ?";
+                bd_consulta($conexion, $str, 'ssi', $nombreEditorial, $pais, $idEditorial);
+            } else {
+                $str = "INSERT INTO EDITORIAL (NOMBRE_EDITORIAL, PAIS) VALUES (?, ?)";
+                bd_consulta($conexion, $str, 'ss', $nombreEditorial, $pais);
+            }
+        } catch (DomainException | mysqli_sql_exception $excepcion) {
+            $error = $excepcion instanceof DomainException ? $excepcion->getMessage() : bd_error($excepcion);
+        } finally {
+            if ($bloqueo) {
+                bd_consulta($conexion, "SELECT RELEASE_LOCK($claveBloqueo)");
+            }
+        }
+
+        if ($error === '') {
+            $mensaje = $idEditorial ? 'La editorial se actualizó correctamente.' : 'La editorial se registró correctamente.';
+            bd_aviso($mensaje, 'editoriales.php');
         }
     }
 }
@@ -55,14 +87,10 @@ require __DIR__ . '/_encabezado.php';
                     <input class="form-control" id="nombre" name="nombre" maxlength="150" required value="<?= bd_e($editorial['NOMBRE_EDITORIAL']) ?>">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="pais">País</label>
-                    <input class="form-control" id="pais" name="pais" maxlength="80" value="<?= bd_e($editorial['PAIS']) ?>">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="estado">Estado *</label>
-                    <select class="form-select" id="estado" name="estado" required>
-                        <?php foreach ($estados as $valor => $etiqueta): ?>
-                            <option value="<?= bd_e($valor) ?>" <?= $editorial['ESTADO'] === $valor ? 'selected' : '' ?>><?= bd_e($etiqueta) ?></option>
+                    <label class="form-label" for="pais">País *</label>
+                    <select class="form-select" id="pais" name="pais" required>
+                        <?php foreach ($paises as $pais): ?>
+                            <option value="<?= bd_e($pais) ?>" <?= $editorial['PAIS'] === $pais ? 'selected' : '' ?>><?= bd_e($pais) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

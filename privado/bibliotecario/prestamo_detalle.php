@@ -45,13 +45,14 @@ if ($idPrestamo && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-$str = "SELECT p.*, l.TITULO, e.CODIGO_EJEMPLAR, NOW() AS HORA_ACTUAL,
+$str = "SELECT p.*, l.TITULO, e.CODIGO_EJEMPLAR, s.FOLIO_SOLICITUD, NOW() AS HORA_ACTUAL,
                CONCAT_WS(' ', u.NOMBRE, u.APELLIDOP, NULLIF(u.APELLIDOM, ''), '·', u.MATRICULA_USUARIO) AS LECTOR,
                CASE WHEN p.FECHA_DEVOLUCION_REAL IS NOT NULL THEN 'Devuelto'
                     WHEN p.FECHA_LIMITE_DEVOLUCION < NOW() THEN 'Atrasado'
                     ELSE 'En curso' END AS ESTADO_PRESTAMO
         FROM PRESTAMO p JOIN USUARIO u ON u.ID_USUARIO = p.ID_USUARIO
         JOIN EJEMPLAR e ON e.ID_EJEMPLAR = p.ID_EJEMPLAR JOIN LIBRO l ON l.ID_LIBRO = e.ID_LIBRO
+        LEFT JOIN SOLICITUD_PRESTAMO s ON s.ID_SOLICITUD = p.ID_SOLICITUD
         WHERE p.ID_PRESTAMO = ?";
 $prestamo = bd_fila($conexion, $str, 'i', $idPrestamo);
 if (!$prestamo) {
@@ -60,11 +61,16 @@ if (!$prestamo) {
 }
 require __DIR__ . '/_encabezado.php';
 ?>
-<a href="prestamos.php?estado=todos" class="enlace-accion d-inline-block mb-4">Volver al listado</a>
+<a href="solicitudes.php?vista=prestamos" class="enlace-accion d-inline-block mb-4">Volver al listado</a>
 <?php if ($prestamo): ?>
     <section class="tarjeta-tabla mb-4">
         <h2 class="h3 titulo-serif"><?= bd_e($prestamo['TITULO']) ?></h2>
         <p><?= bd_e($prestamo['FOLIO_PRESTAMO']) ?> · <?= bd_e($prestamo['ESTADO_PRESTAMO']) ?></p>
+        <?php if ($prestamo['ID_SOLICITUD']): ?>
+            <p>Solicitud <a class="enlace-accion" href="solicitud_detalle.php?id=<?= (int) $prestamo['ID_SOLICITUD'] ?>">
+                <?= bd_e($prestamo['FOLIO_SOLICITUD']) ?>
+            </a></p>
+        <?php endif; ?>
         <p><?= bd_e($prestamo['LECTOR']) ?></p>
         <p>Ejemplar: <?= bd_e($prestamo['CODIGO_EJEMPLAR']) ?></p>
         <p>Entrega: <?= bd_e($prestamo['FECHA_INICIO']) ?></p>
@@ -112,7 +118,11 @@ require __DIR__ . '/_encabezado.php';
             <h2 class="h3 titulo-serif">Devolución registrada</h2>
             <p>Recepción: <?= bd_e($prestamo['FECHA_DEVOLUCION_REAL']) ?></p>
             <p>Estado físico al recibir: <?= bd_e($estadosFisicos[$prestamo['ESTADO_FISICO_DEVOLUCION']] ?? '—') ?></p>
-            <p class="mb-0">Observaciones: <?= bd_e($prestamo['OBSERVACIONES_DEVOLUCION'] ?? '—') ?></p>
+            <p>Observaciones: <?= bd_e($prestamo['OBSERVACIONES_DEVOLUCION'] ?? '—') ?></p>
+            <?php $fechaDevolucion = substr($prestamo['FECHA_DEVOLUCION_REAL'], 0, 10); ?>
+            <a class="enlace-accion" href="reportes.php?<?= bd_e(http_build_query([
+                'tipo' => 'devoluciones', 'desde' => $fechaDevolucion, 'hasta' => $fechaDevolucion,
+            ])) ?>">Ver en el reporte de devoluciones</a>
         </section>
     <?php endif; ?>
 <?php endif; ?>
