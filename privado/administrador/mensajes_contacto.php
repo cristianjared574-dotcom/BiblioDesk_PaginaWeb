@@ -33,7 +33,7 @@ $sqlCrearTabla = "CREATE TABLE IF NOT EXISTS MENSAJE_CONTACTO (
 mysqli_query($conexion, $sqlCrearTabla);
 
 $filtroEstado = strtoupper(trim((string)($_GET['estado'] ?? 'TODOS')));
-$estadosPermitidos = ['TODOS', 'NO_LEIDO', 'LEIDO', 'RESPONDIDO'];
+$estadosPermitidos = ['TODOS', 'NO_LEIDO', 'LEIDO'];
 if (!in_array($filtroEstado, $estadosPermitidos, true)) {
     $filtroEstado = 'TODOS';
 }
@@ -86,14 +86,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_close($stmt);
                 $aviso = 'El mensaje se marcó como leído.';
             }
-        } elseif ($accion === 'marcar_respondido') {
-            $stmt = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'RESPONDIDO' WHERE ID_MENSAJE = ?");
-            if ($stmt) {
-                mysqli_stmt_bind_param($stmt, "i", $idMensaje);
-                mysqli_stmt_execute($stmt);
-                mysqli_stmt_close($stmt);
-                $aviso = 'El mensaje se marcó como respondido.';
-            }
         } elseif ($accion === 'marcar_no_leido') {
             $stmt = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'NO_LEIDO' WHERE ID_MENSAJE = ?");
             if ($stmt) {
@@ -118,28 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if ($verId > 0) {
-    $stmtVer = mysqli_prepare($conexion, "SELECT ESTADO FROM MENSAJE_CONTACTO WHERE ID_MENSAJE = ? LIMIT 1");
-    if ($stmtVer) {
-        mysqli_stmt_bind_param($stmtVer, "i", $verId);
-        mysqli_stmt_execute($stmtVer);
-        $resVer = mysqli_stmt_get_result($stmtVer);
-        if ($resVer && ($filaVer = mysqli_fetch_assoc($resVer))) {
-            if (strtoupper((string)($filaVer['ESTADO'] ?? '')) === 'NO_LEIDO') {
-                $stmtAuto = mysqli_prepare($conexion, "UPDATE MENSAJE_CONTACTO SET ESTADO = 'LEIDO' WHERE ID_MENSAJE = ?");
-                if ($stmtAuto) {
-                    mysqli_stmt_bind_param($stmtAuto, "i", $verId);
-                    mysqli_stmt_execute($stmtAuto);
-                    mysqli_stmt_close($stmtAuto);
-                }
-            }
-        }
-        if ($resVer) mysqli_free_result($resVer);
-        mysqli_stmt_close($stmtVer);
-    }
-}
-
-$contadores = ['TODOS' => 0, 'NO_LEIDO' => 0, 'LEIDO' => 0, 'RESPONDIDO' => 0];
+$contadores = ['TODOS' => 0, 'NO_LEIDO' => 0, 'LEIDO' => 0];
 $resStats = mysqli_query($conexion, "SELECT ESTADO, COUNT(*) AS cnt FROM MENSAJE_CONTACTO GROUP BY ESTADO");
 if ($resStats) {
     while ($st = mysqli_fetch_assoc($resStats)) {
@@ -245,8 +216,6 @@ function etiquetaEstado(string $estado): array {
     switch (strtoupper($estado)) {
         case 'NO_LEIDO':
             return ['No leído', '#fae3df', '#721712'];
-        case 'RESPONDIDO':
-            return ['Respondido', '#e4eedc', '#365327'];
         default:
             return ['Leído', '#f3e8cf', '#5c4938'];
     }
@@ -546,7 +515,7 @@ function etiquetaEstado(string $estado): array {
             <?php endif; ?>
 
             <?php if ($mensajeDetalle !== null): ?>
-                <?php [$txtEst, $bgEst, $fgEst] = etiquetaEstado((string)($mensajeDetalle['ESTADO'] ?? 'LEIDO')); ?>
+                <?php [$txtEst, $bgEst, $fgEst] = etiquetaEstado((string)($mensajeDetalle['ESTADO'] ?? 'NO_LEIDO')); ?>
                 <div class="detalle-card-bd">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                         <div>
@@ -569,8 +538,7 @@ function etiquetaEstado(string $estado): array {
 
                     <form method="POST" action="<?= htmlspecialchars(urlMensajes(['ver' => (int)$mensajeDetalle['ID_MENSAJE']]), ENT_QUOTES, 'UTF-8') ?>" class="d-flex flex-wrap gap-2">
                         <input type="hidden" name="id_mensaje" value="<?= (int)$mensajeDetalle['ID_MENSAJE'] ?>">
-                        <button type="submit" name="accion" value="marcar_respondido" class="btn-vino">Marcar como respondido</button>
-                        <button type="submit" name="accion" value="marcar_leido" class="btn-crema">Marcar como leído</button>
+                        <button type="submit" name="accion" value="marcar_leido" class="btn-vino">Marcar como leído</button>
                         <button type="submit" name="accion" value="marcar_no_leido" class="btn-crema">Marcar como no leído</button>
                         <button type="submit" name="accion" value="eliminar" class="btn-crema" onclick="return confirm('¿Eliminar este mensaje?');">Eliminar</button>
                     </form>
@@ -587,9 +555,6 @@ function etiquetaEstado(string $estado): array {
                     </a>
                     <a href="<?= htmlspecialchars(urlMensajes(['estado' => 'LEIDO', 'pagina_msg' => 1]), ENT_QUOTES, 'UTF-8') ?>" class="filtro-pildora <?= $filtroEstado === 'LEIDO' ? 'active' : '' ?>">
                         Leídos (<?= (int)$contadores['LEIDO'] ?>)
-                    </a>
-                    <a href="<?= htmlspecialchars(urlMensajes(['estado' => 'RESPONDIDO', 'pagina_msg' => 1]), ENT_QUOTES, 'UTF-8') ?>" class="filtro-pildora <?= $filtroEstado === 'RESPONDIDO' ? 'active' : '' ?>">
-                        Respondidos (<?= (int)$contadores['RESPONDIDO'] ?>)
                     </a>
                 </div>
 
@@ -616,7 +581,7 @@ function etiquetaEstado(string $estado): array {
                 <?php else: ?>
                     <?php foreach ($mensajes as $msg): ?>
                         <?php
-                        $estActual = strtoupper((string)($msg['ESTADO'] ?? 'LEIDO'));
+                        $estActual = strtoupper((string)($msg['ESTADO'] ?? 'NO_LEIDO'));
                         [$txtEst, $bgEst, $fgEst] = etiquetaEstado($estActual);
                         $cuerpoTxt = (string)($msg['MENSAJE'] ?? '');
                         $extracto = mb_strlen($cuerpoTxt, 'UTF-8') > 220
@@ -644,12 +609,6 @@ function etiquetaEstado(string $estado): array {
                                 <a href="<?= htmlspecialchars(urlMensajes(['ver' => (int)$msg['ID_MENSAJE']]), ENT_QUOTES, 'UTF-8') ?>" class="btn-vino">
                                     Ver consulta
                                 </a>
-                                <?php if ($estActual !== 'RESPONDIDO'): ?>
-                                    <form method="POST" action="<?= htmlspecialchars(urlMensajes(), ENT_QUOTES, 'UTF-8') ?>" class="d-inline">
-                                        <input type="hidden" name="id_mensaje" value="<?= (int)$msg['ID_MENSAJE'] ?>">
-                                        <button type="submit" name="accion" value="marcar_respondido" class="btn-crema">Marcar respondido</button>
-                                    </form>
-                                <?php endif; ?>
                                 <form method="POST" action="<?= htmlspecialchars(urlMensajes(), ENT_QUOTES, 'UTF-8') ?>" class="d-inline">
                                     <input type="hidden" name="id_mensaje" value="<?= (int)$msg['ID_MENSAJE'] ?>">
                                     <button type="submit" name="accion" value="eliminar" class="btn-crema" onclick="return confirm('¿Eliminar este mensaje?');">Eliminar</button>
