@@ -10,8 +10,9 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
-$nombreAdmin = trim((string)($_SESSION['nombre'] ?? $_SESSION['usuario'] ?? 'Mariana Hernández'));
-$rolAdmin = trim((string)($_SESSION['rol'] ?? 'administrador'));
+$nombreAdmin = trim((string)($_SESSION['nombre'] ?? $_SESSION['usuario'] ?? $_SESSION['admin_nombre'] ?? 'Mariana Hernández'));
+$rolAdmin = strtolower(trim((string)($_SESSION['rol'] ?? 'administrador')));
+$paginaActual = 'politicas_contenido';
 
 $tabPermitidas = ['preguntas', 'servicios', 'noticias', 'ubicacion', 'legal'];
 $tabActiva = strtolower(trim((string)($_GET['tab'] ?? 'servicios')));
@@ -648,10 +649,19 @@ if ($stmtLegalGet) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
-        body {
+        html, body {
             background-color: #fcfaf5;
             color: #2c241e;
             margin: 0;
+            width: 100%;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+        .layout-panel {
+            display: flex;
+            align-items: flex-start;
+            width: 100%;
+            min-height: 100vh;
         }
         .sidebar-bd {
             position: sticky;
@@ -668,37 +678,65 @@ if ($stmtLegalGet) {
             justify-content: space-between;
             overflow-y: auto;
         }
+        .sidebar-label {
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            color: #d8b467;
+            margin: 1rem 0.75rem 0.5rem;
+            text-transform: uppercase;
+        }
         .sidebar-link {
             display: block;
-            color: #e8dccb;
+            padding: 0.6rem 0.85rem;
+            border-radius: 6px;
+            color: #f5efe6;
             text-decoration: none;
-            padding: 0.55rem 0.85rem;
-            border-radius: 7px;
-            font-size: 0.9rem;
-            margin-bottom: 0.25rem;
+            font-size: 0.92rem;
+            margin-bottom: 0.2rem;
         }
         .sidebar-link:hover, .sidebar-link:focus {
             background-color: rgba(255, 255, 255, 0.08);
             color: #ffffff;
         }
         .sidebar-link.active {
-            background-color: #7a2323;
+            background-color: #7c1d18;
             color: #ffffff;
-            font-weight: 600;
+            font-weight: 500;
+        }
+        .main-bd {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
         }
         .topbar-bd {
-            background-color: #f6f1e7;
-            border-bottom: 1px solid #e6decb;
-            padding: 0.75rem 1.75rem;
-            font-size: 0.86rem;
-            color: #6f6255;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f3e8cf;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.88rem;
+            color: #5a4636;
+        }
+        .content-bd {
+            padding: 2rem 2.5rem;
+            max-width: 1100px;
         }
         .kicker-bd {
-            font-size: 0.72rem;
+            font-size: 0.75rem;
             letter-spacing: 0.08em;
             text-transform: uppercase;
-            color: #9a5a3a;
-            font-weight: 700;
+            color: #9c5a3c;
+            margin-bottom: 0.25rem;
+        }
+        .title-bd {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 2.2rem;
+            color: #2c241e;
+            margin-bottom: 0.25rem;
         }
         .barra-tabs {
             background-color: #f3ead3;
@@ -734,31 +772,31 @@ if ($stmtLegalGet) {
             padding: 1.5rem;
         }
         .btn-vino-bd {
-            background-color: #7a2323;
+            background-color: #6d1813;
             color: #ffffff;
             border: none;
-            border-radius: 7px;
-            padding: 0.48rem 1.05rem;
+            border-radius: 6px;
+            padding: 0.55rem 1.1rem;
             font-size: 0.88rem;
-            font-weight: 600;
             text-decoration: none;
+            display: inline-block;
         }
         .btn-vino-bd:hover, .btn-vino-bd:focus {
-            background-color: #5d1818;
+            background-color: #53110d;
             color: #ffffff;
         }
         .btn-crema-bd {
-            background-color: #f3ead3;
-            color: #2c241e;
-            border: 1px solid #e2d5b8;
-            border-radius: 7px;
-            padding: 0.48rem 1.05rem;
+            background-color: #efe4c8;
+            color: #3b2316;
+            border: none;
+            border-radius: 6px;
+            padding: 0.55rem 1.1rem;
             font-size: 0.88rem;
-            font-weight: 600;
             text-decoration: none;
+            display: inline-block;
         }
         .btn-crema-bd:hover, .btn-crema-bd:focus {
-            background-color: #e7d8b5;
+            background-color: #e3d4b0;
             color: #2c241e;
         }
         .tabla-bd thead th {
@@ -798,34 +836,40 @@ if ($stmtLegalGet) {
             background-color: #e3d4b0;
             color: #2c241e;
         }
+        @media (max-width: 767.98px) {
+            .layout-panel { flex-direction: column; }
+            .sidebar-bd {
+                position: static;
+                width: 100%;
+                min-width: 100%;
+                height: auto;
+            }
+            .content-bd {
+                padding: 1.5rem 1rem;
+            }
+        }
     </style>
 </head>
 <body>
-<div class="d-flex min-vh-100">
+<div class="layout-panel">
     <!-- Barra lateral -->
     <aside class="sidebar-bd">
         <div>
-            <div class="mb-4 px-2">
-                <div class="fs-4 fw-bold text-white">BiblioDesk</div>
-                <div class="small text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.08em; color: #cbbba6;">
-                    Un espacio para descubrir
-                </div>
-                <div class="small text-uppercase mt-3" style="font-size: 0.72rem; letter-spacing: 0.08em; color: #cbbba6;">
-                    Administrador
-                </div>
+            <div class="px-2 mb-2">
+                <div style="font-family: Georgia, serif; font-size: 1.35rem;">BiblioDesk</div>
+                <div style="font-size: 0.65rem; letter-spacing: 0.08em; color: #d8b467;">UN ESPACIO PARA DESCUBRIR</div>
             </div>
-
+            <div class="sidebar-label">Administrador</div>
             <nav>
-                <a href="index.php" class="sidebar-link">Inicio</a>
-                <a href="cuentas_personal.php" class="sidebar-link">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link">Roles y permisos</a>
-                <a href="categorias.php" class="sidebar-link">Gestión de categorías</a>
-                <a href="catalogo_supervision.php" class="sidebar-link">Catálogo · supervisión</a>
-                <a href="ejemplares_supervision.php" class="sidebar-link">Ejemplares · supervisión</a>
-                <a href="reportes.php" class="sidebar-link">Reportes</a>
-                <a href="politicas_contenido.php" class="sidebar-link active">Políticas y contenido</a>
-                <a href="mensajes_contacto.php" class="sidebar-link">Mensajes de contacto</a>
-                <a href="mi_perfil.php" class="sidebar-link">Mi perfil</a>
+                <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
+                <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
+                <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
+                <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
+                <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
+                <a href="reportes.php" class="sidebar-link <?= $paginaActual === 'reportes' ? 'active' : '' ?>">Reportes</a>
+                <a href="politicas_contenido.php" class="sidebar-link <?= $paginaActual === 'politicas_contenido' ? 'active' : '' ?>">Políticas y contenido</a>
+                <a href="mensajes_contacto.php" class="sidebar-link <?= $paginaActual === 'mensajes_contacto' ? 'active' : '' ?>">Mensajes de contacto</a>
+                <a href="mi_perfil.php" class="sidebar-link <?= $paginaActual === 'mi_perfil' ? 'active' : '' ?>">Mi perfil</a>
             </nav>
         </div>
 
@@ -835,15 +879,15 @@ if ($stmtLegalGet) {
     </aside>
 
     <!-- Contenido principal -->
-    <div class="flex-grow-1 d-flex flex-column">
-        <header class="topbar-bd d-flex justify-content-between align-items-center">
+    <div class="main-bd">
+        <header class="topbar-bd">
             <span>Políticas y contenido</span>
             <span><?= htmlspecialchars($nombreAdmin . ' · ' . $rolAdmin, ENT_QUOTES, 'UTF-8') ?></span>
         </header>
 
-        <main class="container-fluid px-4 py-4">
-            <div class="kicker-bd mb-1">BiblioDesk · Biblioteca</div>
-            <h1 class="fw-bold mb-1">Políticas y contenido</h1>
+        <main class="content-bd">
+            <div class="kicker-bd">BiblioDesk · Biblioteca</div>
+            <h1 class="title-bd">Políticas y contenido</h1>
             <p class="text-muted mb-4">Crea y edita preguntas frecuentes, servicios, noticias, ubicación e información legal para el portal público.</p>
 
             <div class="barra-tabs mb-4">

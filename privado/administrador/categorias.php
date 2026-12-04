@@ -415,7 +415,6 @@ try {
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link <?= $paginaActual === 'roles_permisos' ? 'active' : '' ?>">Roles y permisos</a>
                 <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
                 <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
                 <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
@@ -515,17 +514,9 @@ try {
                                     $esActivo = ($estadoRaw === 'ACTIVO');
                                     $estadoFiltroFila = $esActivo ? 'ACTIVO' : 'BAJA';
                                     $estadoTexto = $esActivo ? 'Activo' : 'Baja';
-                                    $textoBusqueda = mb_strtolower(trim(
-                                        ($cat['CLAVE_CATEGORIA'] ?? '') . ' ' .
-                                        ($cat['NOMBRE_CATEGORIA'] ?? '') . ' ' .
-                                        ($cat['DESCRIPCION'] ?? '') . ' ' .
-                                        $estadoTexto . ' ' .
-                                        $estadoRaw
-                                    ), 'UTF-8');
                                     ?>
                                     <tr class="fila-categoria"
-                                        data-estado="<?= htmlspecialchars($estadoFiltroFila, ENT_QUOTES, 'UTF-8') ?>"
-                                        data-busqueda="<?= htmlspecialchars($textoBusqueda, ENT_QUOTES, 'UTF-8') ?>">
+                                        data-estado="<?= htmlspecialchars($estadoFiltroFila, ENT_QUOTES, 'UTF-8') ?>">
                                         <td><?= htmlspecialchars($cat['CLAVE_CATEGORIA'], ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><?= htmlspecialchars($cat['NOMBRE_CATEGORIA'], ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><?= htmlspecialchars($cat['DESCRIPCION'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
@@ -582,31 +573,19 @@ const inputBuscar = document.getElementById('buscar');
 const selectEstado = document.getElementById('estado');
 const filasCategorias = Array.from(document.querySelectorAll('.fila-categoria'));
 const filaSinCoincidencias = document.getElementById('filaSinCoincidenciasVivo');
-
-function normalizar(str) {
-    return (str || '')
-        .toString()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim();
-}
+const busquedaActivaServidor = <?= json_encode($busqueda !== '', JSON_UNESCAPED_UNICODE) ?>;
 
 function aplicarFiltros() {
     if (!filasCategorias.length) return;
 
-    const texto = normalizar(inputBuscar ? inputBuscar.value : '');
     const estado = (selectEstado ? selectEstado.value : '').toUpperCase().trim();
     let visibles = 0;
 
     filasCategorias.forEach(function (fila) {
         const estadoFila = (fila.dataset.estado || '').toUpperCase().trim();
-        const datosFila = normalizar(fila.dataset.busqueda || fila.textContent);
-
         const pasaEstado = (estado === '' || estadoFila === estado);
-        const pasaTexto = (texto.length === 0 || datosFila.indexOf(texto) !== -1);
 
-        if (pasaEstado && pasaTexto) {
+        if (pasaEstado) {
             fila.style.display = '';
             visibles++;
         } else {
@@ -619,16 +598,25 @@ function aplicarFiltros() {
     }
 }
 
-if (inputBuscar) {
-    inputBuscar.addEventListener('input', aplicarFiltros);
-    inputBuscar.addEventListener('keyup', aplicarFiltros);
-}
 if (selectEstado) {
     selectEstado.addEventListener('change', function () {
         if (formFiltros) {
             formFiltros.submit();
         } else {
             aplicarFiltros();
+        }
+    });
+}
+
+if (inputBuscar && formFiltros) {
+    inputBuscar.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            formFiltros.submit();
+        }
+    });
+    inputBuscar.addEventListener('change', function () {
+        if (busquedaActivaServidor && inputBuscar.value.trim() === '') {
+            formFiltros.submit();
         }
     });
 }

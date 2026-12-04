@@ -436,7 +436,6 @@ if ($stmtSelect) {
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link <?= $paginaActual === 'roles_permisos' ? 'active' : '' ?>">Roles y permisos</a>
                 <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
                 <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
                 <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
@@ -555,20 +554,10 @@ if ($stmtSelect) {
                                     $rolRaw = strtoupper(trim((string)($emp['ROL'] ?? '')));
                                     $estadoRaw = strtoupper((string)($emp['ESTADO'] ?? 'ACTIVO'));
                                     $estadoTexto = ($estadoRaw === 'ACTIVO') ? 'Activo' : 'Baja';
-                                    $textoBusqueda = mb_strtolower(trim(
-                                        ($emp['MATRICULA_EMPLEADO'] ?? '') . ' ' .
-                                        $nombreCompleto . ' ' .
-                                        ($emp['CORREO'] ?? '') . ' ' .
-                                        ($emp['TELEFONO'] ?? '') . ' ' .
-                                        ($emp['ROL'] ?? '') . ' ' .
-                                        $estadoTexto . ' ' .
-                                        $estadoRaw
-                                    ), 'UTF-8');
                                     ?>
                                     <tr class="fila-empleado"
                                         data-rol="<?= htmlspecialchars($rolRaw, ENT_QUOTES, 'UTF-8') ?>"
-                                        data-estado="<?= htmlspecialchars($estadoRaw, ENT_QUOTES, 'UTF-8') ?>"
-                                        data-busqueda="<?= htmlspecialchars($textoBusqueda, ENT_QUOTES, 'UTF-8') ?>">
+                                        data-estado="<?= htmlspecialchars($estadoRaw, ENT_QUOTES, 'UTF-8') ?>">
                                         <td><?= htmlspecialchars($emp['MATRICULA_EMPLEADO'], ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><?= htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><?= htmlspecialchars($emp['CORREO'], ENT_QUOTES, 'UTF-8') ?></td>
@@ -621,25 +610,14 @@ if ($stmtSelect) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-const inputBuscar = document.getElementById('buscar');
 const selectRol = document.getElementById('rol');
 const selectEstado = document.getElementById('estado');
 const filasEmpleados = Array.from(document.querySelectorAll('.fila-empleado'));
 const filaSinCoincidencias = document.getElementById('filaSinCoincidenciasVivo');
 
-function normalizar(str) {
-    return (str || '')
-        .toString()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim();
-}
-
 function aplicarFiltros() {
     if (!filasEmpleados.length) return;
 
-    const texto = normalizar(inputBuscar ? inputBuscar.value : '');
     const rol = (selectRol ? selectRol.value : '').toUpperCase().trim();
     const estado = (selectEstado ? selectEstado.value : '').toUpperCase().trim();
     let visibles = 0;
@@ -647,13 +625,11 @@ function aplicarFiltros() {
     filasEmpleados.forEach(function (fila) {
         const rolFila = (fila.dataset.rol || '').toUpperCase().trim();
         const estadoFila = (fila.dataset.estado || '').toUpperCase().trim();
-        const datosFila = normalizar(fila.dataset.busqueda || fila.textContent);
 
         const pasaRol = (rol === '' || rolFila === rol);
         const pasaEstado = (estado === '' || estadoFila === estado);
-        const pasaTexto = (texto.length === 0 || datosFila.indexOf(texto) !== -1);
 
-        if (pasaRol && pasaEstado && pasaTexto) {
+        if (pasaRol && pasaEstado) {
             fila.style.display = '';
             visibles++;
         } else {
@@ -666,10 +642,6 @@ function aplicarFiltros() {
     }
 }
 
-if (inputBuscar) {
-    inputBuscar.addEventListener('input', aplicarFiltros);
-    inputBuscar.addEventListener('keyup', aplicarFiltros);
-}
 if (selectRol) {
     selectRol.addEventListener('change', aplicarFiltros);
 }

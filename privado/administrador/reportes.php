@@ -15,101 +15,173 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
+function admin_e(string|int|null $valor): string {
+    return htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function admin_texto(array $fuente, string $clave): string {
+    return isset($fuente[$clave]) ? trim((string) $fuente[$clave]) : '';
+}
+
 $nombreUsuario = (string)($_SESSION['admin_nombre'] ?? 'Administrador');
 $rolEtiqueta = strtolower((string)($_SESSION['rol'] ?? 'administrador'));
 $paginaActual = 'reportes';
 
-$desde = trim((string)($_GET['desde'] ?? '2026-11-01'));
-$hasta = trim((string)($_GET['hasta'] ?? '2026-11-19'));
-$estadoFiltro = strtoupper(trim((string)($_GET['estado'] ?? '')));
+$tiposReporte = [
+    'prestamos' => 'Préstamos',
+    'entregados' => 'Entregados',
+    'devoluciones' => 'Devoluciones',
+];
+$tipo = admin_texto($_GET, 'tipo');
+$tipo = isset($tiposReporte[$tipo]) ? $tipo : 'prestamos';
 
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde)) {
-    $desde = '2026-11-01';
+$sqlRango = "SELECT
+                COALESCE(DATE(MIN(FECHA_INICIO)), DATE_FORMAT(CURDATE(), '%Y-%m-01')) AS INICIO_BD,
+                COALESCE(GREATEST(CURDATE(), DATE(MAX(FECHA_INICIO))), CURDATE()) AS FIN_BD
+             FROM PRESTAMO";
+$resFechas = mysqli_query($conexion, $sqlRango);
+$filaFechas = $resFechas ? mysqli_fetch_assoc($resFechas) : null;
+if ($resFechas) {
+    mysqli_free_result($resFechas);
 }
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta)) {
-    $hasta = '2026-11-19';
+$inicioMesDefecto = $filaFechas['INICIO_BD'] ?? date('Y-m-01');
+$hoyDefecto = $filaFechas['FIN_BD'] ?? date('Y-m-d');
+
+$desde = isset($_GET['desde']) ? admin_texto($_GET, 'desde') : $inicioMesDefecto;
+$hasta = isset($_GET['hasta']) ? admin_texto($_GET, 'hasta') : $hoyDefecto;
+
+$filtros = [
+    'todos' => 'Todos',
+    'curso' => 'En curso',
+    'atrasados' => 'Atrasados',
+    'devueltos' => 'Devueltos',
+];
+$estado = strtolower(admin_texto($_GET, 'estado'));
+if ($estado === 'en_curso') {
+    $estado = 'curso';
+} elseif ($estado === 'vencido') {
+    $estado = 'atrasados';
+} elseif ($estado === 'devuelto') {
+    $estado = 'devueltos';
+}
+$estado = isset($filtros[$estado]) ? $estado : 'todos';
+
+$condicionesEstado = [
+    'todos' => '',
+    'curso' => ' AND p.FECHA_DEVOLUCION_REAL IS NULL AND p.FECHA_LIMITE_DEVOLUCION >= NOW()',
+    'atrasados' => ' AND p.FECHA_DEVOLUCION_REAL IS NULL AND p.FECHA_LIMITE_DEVOLUCION < NOW()',
+    'devueltos' => ' AND p.FECHA_DEVOLUCION_REAL IS NOT NULL',
+];
+
+$columnas = [
+    'FOLIO' => 'Folio de préstamo',
+    'LECTOR' => 'Lector / matrícula',
+    'LIBRO' => 'Libro / ejemplar',
+];
+$campoFecha = $tipo === 'devoluciones' ? 'p.FECHA_DEVOLUCION_REAL' : 'p.FECHA_INICIO';
+
+$select = "SELECT p.ID_PRESTAMO AS ID,
+                 COALESCE(p.FOLIO_PRESTAMO, CONCAT('PRE', LPAD(p.ID_PRESTAMO, 4, '0'))) AS FOLIO,
+                 CONCAT_WS(' ', u.NOMBRE, u.APELLIDOP, NULLIF(u.APELLIDOM, ''), '·', u.MATRICULA_USUARIO) AS LECTOR,
+                 CONCAT_WS(' · ', l.TITULO, e.CODIGO_EJEMPLAR) AS LIBRO";
+
+$joins = " FROM PRESTAMO p
+           LEFT JOIN USUARIO u ON u.ID_USUARIO = p.ID_USUARIO
+           LEFT JOIN EJEMPLAR e ON e.ID_EJEMPLAR = p.ID_EJEMPLAR
+           LEFT JOIN LIBRO l ON l.ID_LIBRO = e.ID_LIBRO";
+
+$condicion = '';
+
+if ($tipo === 'entregados') {
+    $columnas += [
+        'ENTREGA' => 'Fecha de entrega',
+        'SOLICITUD' => 'Folio de solicitud',
+        'PERSONAL' => 'Quién entregó',
+        'ESTADO_FISICO' => 'Estado físico al entregar',
+    ];
+    $select .= ", p.FECHA_INICIO AS ENTREGA,
+                  s.FOLIO_SOLICITUD AS SOLICITUD,
+                  CONCAT_WS(' ', em.NOMBRE, em.APELLIDOP, NULLIF(em.APELLIDOM, '')) AS PERSONAL,
+                  p.ESTADO_FISICO_ENTREGA AS ESTADO_FISICO";
+    $joins .= " LEFT JOIN SOLICITUD_PRESTAMO s ON s.ID_SOLICITUD = p.ID_SOLICITUD
+                LEFT JOIN EMPLEADO em ON em.ID_EMPLEADO = p.ID_EMPLEADO_ENTREGA";
+} elseif ($tipo === 'devoluciones') {
+    $columnas += [
+        'ENTREGA' => 'Fecha de entrega',
+        'DEVOLUCION' => 'Devolución real',
+        'PERSONAL' => 'Quién recibió',
+        'ESTADO_FISICO' => 'Estado físico al recibir',
+    ];
+    $select .= ", p.FECHA_INICIO AS ENTREGA,
+                  p.FECHA_DEVOLUCION_REAL AS DEVOLUCION,
+                  CONCAT_WS(' ', em.NOMBRE, em.APELLIDOP, NULLIF(em.APELLIDOM, '')) AS PERSONAL,
+                  p.ESTADO_FISICO_DEVOLUCION AS ESTADO_FISICO";
+    $joins .= " LEFT JOIN EMPLEADO em ON em.ID_EMPLEADO = p.ID_EMPLEADO_RECIBE";
+} else {
+    $columnas += [
+        'ENTREGA' => 'Fecha de préstamo',
+        'LIMITE' => 'Fecha límite',
+        'ESTADO' => 'Estado',
+    ];
+    $select .= ", p.FECHA_INICIO AS ENTREGA,
+                  p.FECHA_LIMITE_DEVOLUCION AS LIMITE,
+                  CASE WHEN p.FECHA_DEVOLUCION_REAL IS NOT NULL THEN 'Devuelto'
+                       WHEN p.FECHA_LIMITE_DEVOLUCION < NOW() THEN 'Atrasado'
+                       ELSE 'En curso' END AS ESTADO";
+    $condicion = $condicionesEstado[$estado];
 }
 
 $mensajeError = '';
-$prestamos = [];
+$registros = [];
+$formatoFecha = '/^\d{4}-\d{2}-\d{2}$/D';
+$inicio = preg_match($formatoFecha, $desde) ? DateTimeImmutable::createFromFormat('!Y-m-d', $desde) : false;
+$fin = preg_match($formatoFecha, $hasta) ? DateTimeImmutable::createFromFormat('!Y-m-d', $hasta) : false;
 
-$sql = "SELECT
-            p.ID_PRESTAMO,
-            COALESCE(p.FOLIO_PRESTAMO, CONCAT('PRE', LPAD(p.ID_PRESTAMO, 4, '0'))) AS FOLIO,
-            TRIM(CONCAT(COALESCE(u.NOMBRE, ''), ' ', COALESCE(u.APELLIDOP, ''), ' ', COALESCE(u.APELLIDOM, ''))) AS LECTOR_NOMBRE,
-            COALESCE(u.MATRICULA_USUARIO, '') AS LECTOR_MATRICULA,
-            COALESCE(l.TITULO, '') AS TITULO_LIBRO,
-            COALESCE(ej.CODIGO_EJEMPLAR, '') AS CODIGO_EJEMPLAR,
-            COALESCE(p.FECHA_INICIO, '') AS FECHA_ENTREGA,
-            COALESCE(p.FECHA_LIMITE_DEVOLUCION, '') AS FECHA_LIMITE,
-            COALESCE(p.FECHA_DEVOLUCION_REAL, '') AS FECHA_DEVOLUCION
-        FROM prestamo p
-        LEFT JOIN usuario u ON p.ID_USUARIO = u.ID_USUARIO
-        LEFT JOIN ejemplar ej ON p.ID_EJEMPLAR = ej.ID_EJEMPLAR
-        LEFT JOIN libro l ON ej.ID_LIBRO = l.ID_LIBRO
-        WHERE DATE(p.FECHA_INICIO) BETWEEN ? AND ?
-        ORDER BY p.ID_PRESTAMO ASC";
+if (!$inicio || !$fin || $inicio->format('Y-m-d') !== $desde || $fin->format('Y-m-d') !== $hasta || $inicio > $fin) {
+    $mensajeError = 'Selecciona un intervalo válido. La fecha inicial debe ser anterior o igual a la final.';
+} else {
+    $sql = $select . $joins
+        . " WHERE $campoFecha >= ? AND $campoFecha < DATE_ADD(?, INTERVAL 1 DAY)"
+        . $condicion
+        . " ORDER BY $campoFecha DESC, p.ID_PRESTAMO DESC";
 
-try {
-    $stmt = mysqli_prepare($conexion, $sql);
-    if ($stmt) {
-        mysqli_stmt_bind_param($stmt, "ss", $desde, $hasta);
-        mysqli_stmt_execute($stmt);
-        $res = mysqli_stmt_get_result($stmt);
-        if ($res) {
-            $ahora = date('Y-m-d H:i:s');
-            while ($fila = mysqli_fetch_assoc($res)) {
-                $devolucion = trim((string)($fila['FECHA_DEVOLUCION'] ?? ''));
-                $limite = trim((string)($fila['FECHA_LIMITE'] ?? ''));
-
-                if ($devolucion !== '') {
-                    $estadoEtiqueta = 'Devuelto';
-                    $estadoClave = 'DEVUELTO';
-                } elseif ($limite !== '' && $limite < $ahora) {
-                    $estadoEtiqueta = 'Vencido';
-                    $estadoClave = 'VENCIDO';
-                } else {
-                    $estadoEtiqueta = 'En curso';
-                    $estadoClave = 'EN_CURSO';
+    try {
+        $stmt = mysqli_prepare($conexion, $sql);
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 'ss', $desde, $hasta);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            if ($res) {
+                while ($fila = mysqli_fetch_assoc($res)) {
+                    $registros[] = $fila;
                 }
-
-                $fila['ESTADO_ETIQUETA'] = $estadoEtiqueta;
-                $fila['ESTADO_CLAVE'] = $estadoClave;
-                $prestamos[] = $fila;
+                mysqli_free_result($res);
             }
-            mysqli_free_result($res);
+            mysqli_stmt_close($stmt);
+        } else {
+            $mensajeError = 'No se pudo consultar el reporte.';
         }
-        mysqli_stmt_close($stmt);
-    } else {
-        $mensajeError = 'No se pudo consultar el reporte de préstamos.';
+    } catch (mysqli_sql_exception $e) {
+        $mensajeError = 'Error al consultar la base de datos: ' . $e->getMessage();
     }
-} catch (mysqli_sql_exception $e) {
-    $mensajeError = 'Revisa las tablas prestamo / usuario / ejemplar / libro: ' . $e->getMessage();
-}
 
-if (isset($_GET['export']) && $_GET['export'] === 'csv') {
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="reporte_prestamos_' . $desde . '_' . $hasta . '.csv"');
-    $salida = fopen('php://output', 'w');
-    fprintf($salida, chr(0xEF) . chr(0xBB) . chr(0xBF));
-    fputcsv($salida, ['Folio', 'Lector', 'Matrícula', 'Libro', 'Ejemplar', 'Entrega', 'Límite', 'Estado']);
-    foreach ($prestamos as $row) {
-        if ($estadoFiltro !== '' && $estadoFiltro !== 'TODOS' && $row['ESTADO_CLAVE'] !== $estadoFiltro) {
-            continue;
+    if ($mensajeError === '' && admin_texto($_GET, 'accion') === 'csv') {
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $tipo . '-bibliodesk.csv"');
+        $salida = fopen('php://output', 'w');
+        fwrite($salida, "\xEF\xBB\xBF");
+        fputcsv($salida, array_values($columnas), ',', '"', '');
+        foreach ($registros as $fila) {
+            $valores = [];
+            foreach (array_keys($columnas) as $campo) {
+                $valor = (string) ($fila[$campo] ?? '');
+                $valores[] = preg_match('/^[\s\p{Cc}]*[=+\-@\x{FF1D}\x{FF0B}\x{FF0D}\x{FF20}]|^[\t\r\n]/u', $valor) ? "'" . $valor : $valor;
+            }
+            fputcsv($salida, $valores, ',', '"', '');
         }
-        fputcsv($salida, [
-            $row['FOLIO'],
-            $row['LECTOR_NOMBRE'],
-            $row['LECTOR_MATRICULA'],
-            $row['TITULO_LIBRO'],
-            $row['CODIGO_EJEMPLAR'],
-            $row['FECHA_ENTREGA'],
-            $row['FECHA_LIMITE'],
-            $row['ESTADO_ETIQUETA'],
-        ]);
+        fclose($salida);
+        exit;
     }
-    fclose($salida);
-    exit;
 }
 ?>
 <!DOCTYPE html>
@@ -134,8 +206,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             width: 100%;
             min-height: 100vh;
         }
-
-        /* Barra lateral izquierda (fija y unificada) */
         .sidebar-bd {
             position: sticky;
             top: 0;
@@ -192,8 +262,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             background-color: #e3d4b0;
             color: #2c241e;
         }
-
-        /* Área principal */
         .main-bd {
             flex: 1;
             display: flex;
@@ -266,9 +334,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             border-radius: 6px;
             font-size: 0.86rem;
             font-weight: 500;
-            text-decoration: none;
-            display: inline-block;
-            text-align: center;
         }
         .btn-vino:hover {
             background-color: #56100c;
@@ -282,9 +347,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             border-radius: 6px;
             font-size: 0.86rem;
             font-weight: 500;
-            text-decoration: none;
-            display: inline-block;
-            text-align: center;
         }
         .btn-exportar:hover {
             background-color: #e4d4ad;
@@ -330,12 +392,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         .table-bd tbody tr:last-child td {
             border-bottom: none;
         }
-        .lector-sub {
-            display: block;
-            color: #7c6d5e;
-            font-size: 0.8rem;
-            margin-top: 0.1rem;
-        }
         @media (max-width: 767.98px) {
             .layout-panel { flex-direction: column; }
             .sidebar-bd {
@@ -360,7 +416,6 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link <?= $paginaActual === 'roles_permisos' ? 'active' : '' ?>">Roles y permisos</a>
                 <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
                 <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
                 <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
@@ -378,134 +433,97 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     <div class="main-bd">
         <header class="topbar-bd">
             <span>Reportes</span>
-            <span><?= htmlspecialchars($nombreUsuario, ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($rolEtiqueta, ENT_QUOTES, 'UTF-8') ?></span>
+            <span><?= admin_e($nombreUsuario) ?> · <?= admin_e($rolEtiqueta) ?></span>
         </header>
 
         <main class="content-bd">
             <div class="eyebrow-bd">BiblioDesk · Biblioteca</div>
             <h1 class="title-bd">Reportes</h1>
-            <p class="subtitle-bd">Consulta préstamos por fecha de entrega y exporta el resultado.</p>
+            <p class="subtitle-bd">Consulta y exporta préstamos, entregas y devoluciones.</p>
 
             <?php if ($mensajeError !== ''): ?>
-                <div class="alert alert-danger py-2"><?= htmlspecialchars($mensajeError, ENT_QUOTES, 'UTF-8') ?></div>
+                <div class="alert alert-danger py-2"><?= admin_e($mensajeError) ?></div>
             <?php endif; ?>
 
-            <form method="GET" action="reportes.php" id="formReportes" class="filter-card">
+            <form method="get" action="reportes.php" class="filter-card">
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                        <label for="desde" class="filter-label">Desde *</label>
-                        <input type="date" id="desde" name="desde" class="filter-input" value="<?= htmlspecialchars($desde, ENT_QUOTES, 'UTF-8') ?>" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="hasta" class="filter-label">Hasta *</label>
-                        <input type="date" id="hasta" name="hasta" class="filter-input" value="<?= htmlspecialchars($hasta, ENT_QUOTES, 'UTF-8') ?>" required>
-                    </div>
-                    <div class="col-md-2">
-                        <label for="estado" class="filter-label">Estado</label>
-                        <select id="estado" name="estado" class="filter-select">
-                            <option value="" <?= $estadoFiltro === '' ? 'selected' : '' ?>>Todos</option>
-                            <option value="EN_CURSO" <?= $estadoFiltro === 'EN_CURSO' ? 'selected' : '' ?>>En curso</option>
-                            <option value="DEVUELTO" <?= $estadoFiltro === 'DEVUELTO' ? 'selected' : '' ?>>Devuelto</option>
-                            <option value="VENCIDO" <?= $estadoFiltro === 'VENCIDO' ? 'selected' : '' ?>>Vencido</option>
+                    <div class="col-md">
+                        <label class="filter-label" for="tipo">Tipo de reporte</label>
+                        <select class="filter-select" id="tipo" name="tipo">
+                            <?php foreach ($tiposReporte as $valor => $etiqueta): ?>
+                                <option value="<?= admin_e($valor) ?>" <?= $valor === $tipo ? 'selected' : '' ?>><?= admin_e($etiqueta) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn-vino w-100">Consultar</button>
+                    <div class="col-md">
+                        <label class="filter-label" for="desde">Desde *</label>
+                        <input class="filter-input" type="date" id="desde" name="desde" value="<?= admin_e($desde) ?>" required>
                     </div>
-                    <div class="col-md-2">
-                        <a href="reportes.php?desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estadoFiltro) ?>&export=csv" class="btn-exportar w-100">Exportar CSV</a>
+                    <div class="col-md">
+                        <label class="filter-label" for="hasta">Hasta *</label>
+                        <input class="filter-input" type="date" id="hasta" name="hasta" value="<?= admin_e($hasta) ?>" required>
+                    </div>
+                    <div id="filtro-estado" class="col-md<?= $tipo === 'prestamos' ? '' : ' d-none' ?>">
+                        <label class="filter-label" for="estado">Estado</label>
+                        <select class="filter-select" id="estado" name="estado" <?= $tipo === 'prestamos' ? '' : 'disabled' ?>>
+                            <?php foreach ($filtros as $valor => $etiqueta): ?>
+                                <option value="<?= admin_e($valor) ?>" <?= $valor === $estado ? 'selected' : '' ?>><?= admin_e($etiqueta) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-lg-auto d-flex flex-wrap gap-2">
+                        <button class="btn-vino" type="submit">Consultar</button>
+                        <button class="btn-exportar" type="submit" name="accion" value="csv">Exportar CSV</button>
                     </div>
                 </div>
             </form>
 
-            <div class="count-text" id="contadorRegistros">
-                <?= count($prestamos) ?> registros en el periodo seleccionado.
-            </div>
+            <script>
+                const tipoReporte = document.getElementById('tipo');
+                const filtroEstado = document.getElementById('filtro-estado');
+                const estadoReporte = document.getElementById('estado');
+                function mostrarEstadoReporte() {
+                    const activo = tipoReporte.value === 'prestamos';
+                    filtroEstado.classList.toggle('d-none', !activo);
+                    estadoReporte.disabled = !activo;
+                }
+                tipoReporte.addEventListener('change', mostrarEstadoReporte);
+                window.addEventListener('pageshow', mostrarEstadoReporte);
+            </script>
 
-            <div class="table-card">
-                <div class="table-responsive">
-                    <table class="table table-bd" id="tablaReportes">
-                        <thead>
-                            <tr>
-                                <th>Folio</th>
-                                <th>Lector</th>
-                                <th>Libro / ejemplar</th>
-                                <th>Entrega</th>
-                                <th>Límite</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($prestamos)): ?>
-                                <tr id="filaVaciaServidor">
-                                    <td colspan="6" class="text-center text-muted py-4">No hay préstamos en el rango de fechas seleccionado.</td>
+            <?php if ($mensajeError === ''): ?>
+                <div class="count-text"><?= count($registros) ?> registros en el periodo seleccionado.</div>
+
+                <div class="table-card">
+                    <div class="table-responsive">
+                        <table class="table table-bd">
+                            <thead>
+                                <tr>
+                                    <?php foreach ($columnas as $etiqueta): ?>
+                                        <th scope="col"><?= admin_e($etiqueta) ?></th>
+                                    <?php endforeach; ?>
                                 </tr>
-                            <?php else: ?>
-                                <?php foreach ($prestamos as $p): ?>
-                                    <?php
-                                    $libroEjemplar = trim(($p['TITULO_LIBRO'] ?? '') . (!empty($p['CODIGO_EJEMPLAR']) ? ' · ' . $p['CODIGO_EJEMPLAR'] : ''));
-                                    ?>
-                                    <tr class="fila-reporte" data-estado="<?= htmlspecialchars($p['ESTADO_CLAVE'], ENT_QUOTES, 'UTF-8') ?>">
-                                        <td><?= htmlspecialchars($p['FOLIO'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td>
-                                            <?= htmlspecialchars(trim($p['LECTOR_NOMBRE'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
-                                            <?php if (!empty($p['LECTOR_MATRICULA'])): ?>
-                                                <span class="lector-sub">· <?= htmlspecialchars($p['LECTOR_MATRICULA'], ENT_QUOTES, 'UTF-8') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td><?= htmlspecialchars($libroEjemplar, ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars($p['FECHA_ENTREGA'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars($p['FECHA_LIMITE'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars($p['ESTADO_ETIQUETA'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($registros as $fila): ?>
+                                    <tr>
+                                        <?php foreach (array_keys($columnas) as $campo): ?>
+                                            <td><?= admin_e(($fila[$campo] ?? '') !== '' ? $fila[$campo] : '—') ?></td>
+                                        <?php endforeach; ?>
                                     </tr>
                                 <?php endforeach; ?>
-                            <?php endif; ?>
-                            <tr id="filaSinEstado" style="display: none;">
-                                <td colspan="6" class="text-center text-muted py-4">No hay registros para el estado seleccionado.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                <?php if (empty($registros)): ?>
+                                    <tr>
+                                        <td colspan="<?= count($columnas) ?>" class="text-center text-muted py-4">No se encontraron registros en el periodo seleccionado.</td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
+            <?php endif; ?>
         </main>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const selectEstado = document.getElementById('estado');
-    const filas = Array.from(document.querySelectorAll('#tablaReportes tbody tr.fila-reporte'));
-    const filaSinEstado = document.getElementById('filaSinEstado');
-    const contador = document.getElementById('contadorRegistros');
-
-    function filtrarEstado() {
-        if (!filas.length) return;
-        const estado = String(selectEstado ? selectEstado.value : '').toUpperCase().trim();
-        let visibles = 0;
-
-        filas.forEach(function (fila) {
-            const estadoFila = String(fila.getAttribute('data-estado') || '').toUpperCase().trim();
-            if (estado === '' || estadoFila === estado) {
-                fila.style.removeProperty('display');
-                visibles++;
-            } else {
-                fila.style.display = 'none';
-            }
-        });
-
-        if (filaSinEstado) {
-            filaSinEstado.style.display = (visibles === 0) ? 'table-row' : 'none';
-        }
-        if (contador) {
-            contador.textContent = visibles + ' registros en el periodo seleccionado.';
-        }
-    }
-
-    if (selectEstado) {
-        selectEstado.addEventListener('change', filtrarEstado);
-    }
-    filtrarEstado();
-});
-</script>
 </body>
 </html>
