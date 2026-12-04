@@ -229,7 +229,6 @@ $prestamosAtrasados = bd_contar_filas(
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link">Roles y permisos</a>
                 <a href="categorias.php" class="sidebar-link">Gestión de categorías</a>
                 <a href="catalogo_supervision.php" class="sidebar-link">Catálogo · supervisión</a>
                 <a href="ejemplares_supervision.php" class="sidebar-link">Ejemplares · supervisión</a>

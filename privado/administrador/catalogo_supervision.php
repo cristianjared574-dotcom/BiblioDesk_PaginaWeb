@@ -386,7 +386,6 @@ function construirUrlPaginacion(int $numPagina, string $busqueda, string $filtro
             <nav>
                 <a href="inicio.php" class="sidebar-link <?= $paginaActual === 'inicio' ? 'active' : '' ?>">Inicio</a>
                 <a href="cuentas_personal.php" class="sidebar-link <?= $paginaActual === 'cuentas_personal' ? 'active' : '' ?>">Cuentas del personal</a>
-                <a href="roles_permisos.php" class="sidebar-link <?= $paginaActual === 'roles_permisos' ? 'active' : '' ?>">Roles y permisos</a>
                 <a href="categorias.php" class="sidebar-link <?= $paginaActual === 'categorias' ? 'active' : '' ?>">Gestión de categorías</a>
                 <a href="catalogo_supervision.php" class="sidebar-link <?= $paginaActual === 'catalogo_supervision' ? 'active' : '' ?>">Catálogo · supervisión</a>
                 <a href="ejemplares_supervision.php" class="sidebar-link <?= $paginaActual === 'ejemplares_supervision' ? 'active' : '' ?>">Ejemplares · supervisión</a>
@@ -536,33 +535,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const selectEstado = document.getElementById('estado');
     const filas = Array.from(document.querySelectorAll('#tablaLibros tbody tr.fila-libro'));
     const filaSinResultados = document.getElementById('filaSinResultados');
-
-    function normalizar(texto) {
-        return String(texto || '')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase()
-            .trim();
-    }
+    const busquedaActivaServidor = <?= json_encode($busqueda !== '', JSON_UNESCAPED_UNICODE) ?>;
 
     function filtrarLibros() {
         if (!filas.length) return;
-        const texto = normalizar(inputBuscar ? inputBuscar.value : '');
         const estado = String(selectEstado ? selectEstado.value : '').toUpperCase().trim();
         let visibles = 0;
 
         filas.forEach(function (fila) {
             const estadoFila = String(fila.getAttribute('data-estado') || '').toUpperCase().trim();
-            const celdasTexto = normalizar(
-                Array.from(fila.cells || []).slice(0, 5).map(function (td) {
-                    return td.textContent;
-                }).join(' ')
-            );
-
             const pasaEstado = (estado === '' || estadoFila === estado);
-            const pasaTexto = (texto === '' || celdasTexto.indexOf(texto) !== -1);
 
-            if (pasaEstado && pasaTexto) {
+            if (pasaEstado) {
                 fila.style.removeProperty('display');
                 visibles++;
             } else {
@@ -575,19 +559,24 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    if (inputBuscar) {
-        inputBuscar.addEventListener('input', filtrarLibros);
-        inputBuscar.addEventListener('keyup', filtrarLibros);
-    }
     if (selectEstado) {
         selectEstado.addEventListener('change', filtrarLibros);
     }
-    if (formFiltros) {
-        formFiltros.addEventListener('submit', function (e) {
-            e.preventDefault();
-            filtrarLibros();
+
+    if (inputBuscar && formFiltros) {
+        inputBuscar.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                formFiltros.submit();
+            }
+        });
+        inputBuscar.addEventListener('change', function () {
+            if (busquedaActivaServidor && inputBuscar.value.trim() === '') {
+                formFiltros.submit();
+            }
         });
     }
+
+    filtrarLibros();
 });
 </script>
 </body>
