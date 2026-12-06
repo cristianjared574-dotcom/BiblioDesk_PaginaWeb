@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Por favor completa todos los campos obligatorios (*).';
     } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
         $error = 'Ingresa un correo electrónico válido.';
-    } elseif ($longitudPassword < 10 || $longitudPassword > 72) {
-        $error = 'La contraseña debe tener entre 10 y 72 caracteres.';
+    } elseif ($longitudPassword !== 8 ) {
+        $error = 'La contraseña debe ser de 8 caracteres.';
     } elseif ($password !== $confirmarPassword) {
         $error = 'Las contraseñas no coinciden.';
     } elseif (!isset($conexion) || !($conexion instanceof mysqli)) {
@@ -284,7 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <p class="text-muted small mb-4" style="font-size: 0.78rem;">
-                    Contraseña de 10 a 72 caracteres. Tu cuenta se crea como lector.
+                    Contraseña de 8 caracteres. Tu cuenta se crea como lector.
                 </p>
 
                 <button type="submit" class="btn btn-guinda-bd mb-3">Crear cuenta</button>
