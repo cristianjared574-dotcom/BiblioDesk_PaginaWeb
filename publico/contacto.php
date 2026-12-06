@@ -95,23 +95,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
-            <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">
-                BiblioDesk
-                <span class="d-block" style="font-size: 0.62rem; letter-spacing: 0.08em; color: #e8dccb; font-weight: 500;">
-                    UN ESPACIO PARA DESCUBRIR
-                </span>
-            </a>
+            <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
+
             <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
                     data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
                     aria-expanded="false" aria-label="Alternar navegación">
                 <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
             </button>
+
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">
                 <ul class="navbar-nav align-items-lg-center gap-lg-2 my-2 my-lg-0">
                     <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="dropdownQuienesSomos"
+                           role="button" data-bs-toggle="dropdown" aria-expanded="false">¿Quiénes somos?</a>
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-bd" aria-labelledby="dropdownQuienesSomos">
+                            <li><a class="dropdown-item" href="historia.php">Historia</a></li>
+                            <li><a class="dropdown-item" href="mision.php">Misión</a></li>
+                            <li><a class="dropdown-item" href="vision.php">Visión</a></li>
+                            <li><a class="dropdown-item" href="objetivos.php">Objetivos</a></li>
+                        </ul>
+                    </li>
                     <li class="nav-item"><a class="nav-link" href="catalogo.php">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="noticias.php">Noticias</a></li>
-                    <li class="nav-item"><a class="nav-link active" href="contacto.php">Contacto</a></li>
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         <a href="../privado/login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>
                     </li>

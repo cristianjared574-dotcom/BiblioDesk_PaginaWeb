@@ -16,8 +16,11 @@ if (!isset($conexion) || !($conexion instanceof mysqli) || mysqli_connect_errno(
 
 mysqli_set_charset($conexion, 'utf8mb4');
 
+$mensaje = (string)($_SESSION['ejemplares_mensaje'] ?? '');
+unset($_SESSION['ejemplares_mensaje']);
+
 $nombre = (string)($_SESSION['admin_nombre'] ?? 'Usuario');
-$rol = strtolower((string)($_SESSION['rol'] ?? 'bibliotecario'));
+$rol = strtoupper((string)($_SESSION['rol'] ?? 'BIBLIOTECARIO'));
 
 $buscar = trim((string)($_GET['buscar'] ?? ''));
 $estado = trim((string)($_GET['estado'] ?? ''));
@@ -73,7 +76,8 @@ if ($pagina > $totalPaginas) {
 }
 $offset = ($pagina - 1) * $porPagina;
 
-function construirUrlPaginacionEjemplares(int $numPagina, string $buscar, string $estado): string {
+function construirUrlPaginacionEjemplares(int $numPagina, string $buscar, string $estado): string
+{
     $queryParams = ['pagina' => $numPagina];
     if ($buscar !== '') {
         $queryParams['buscar'] = $buscar;
@@ -82,6 +86,14 @@ function construirUrlPaginacionEjemplares(int $numPagina, string $buscar, string
         $queryParams['estado'] = $estado;
     }
     return 'ejemplares.php?' . http_build_query($queryParams);
+}
+
+function obtenerNumeroEjemplar(string $codigo): string
+{
+    if (preg_match('/-(\d+)$/', $codigo, $m)) {
+        return 'Ejemplar ' . (int)$m[1];
+    }
+    return 'Ejemplar 1';
 }
 
 $sql = "SELECT E.ID_EJEMPLAR, E.CODIGO_EJEMPLAR, L.TITULO, E.LOCALIZACION, E.ESTADO_FISICO, E.DISPONIBILIDAD"
@@ -253,7 +265,7 @@ mysqli_stmt_close($stmt);
             <div style="font-size: 0.65rem; letter-spacing: 0.08em; color: #e8dccb;">UN ESPACIO PARA DESCUBRIR</div>
         </a>
 
-        <div class="sidebar-subtitulo">BIBLIOTECARIO</div>
+        <div class="sidebar-subtitulo"><?= htmlspecialchars($rol, ENT_QUOTES, 'UTF-8') ?></div>
 
         <nav aria-label="Navegación de bibliotecario">
             <a href="inicio.php" class="sidebar-link">Inicio</a>
@@ -275,7 +287,7 @@ mysqli_stmt_close($stmt);
     <div class="contenido-derecho">
         <header class="topbar-bd sticky-top w-100 px-4 py-2 d-flex align-items-center">
             <span class="small fw-semibold">Gestión de ejemplares</span>
-            <span class="small ms-auto text-nowrap"><?= htmlspecialchars($nombre) ?> &middot; <?= htmlspecialchars($rol) ?></span>
+            <span class="small ms-auto text-nowrap"><?= htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8') ?> &middot; <?= htmlspecialchars(strtolower($rol), ENT_QUOTES, 'UTF-8') ?></span>
         </header>
 
         <main class="flex-grow-1 w-100 p-3 p-md-5">
@@ -283,15 +295,19 @@ mysqli_stmt_close($stmt);
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1 mb-1">
                 <h1 class="font-serif-bd mb-0">Gestión de ejemplares</h1>
-                <a href="ejemplar_registrar.php" class="btn btn-guinda-bd fw-semibold px-3 py-2">+ Registrar</a>
+                <a href="ejemplar_registrar.php" class="btn btn-guinda-bd fw-semibold px-3 py-2">+ Registrar ejemplares</a>
             </div>
             <p class="text-muted mb-4">Cada copia física tiene su propia ubicación y condición.</p>
 
-            <form method="GET" action="" class="bg-crema-bd rounded-3 p-3 p-md-4 mb-4 w-100">
+            <?php if ($mensaje !== ''): ?>
+                <div class="alert alert-success" role="status"><?= htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
+
+            <form method="GET" action="ejemplares.php" class="bg-crema-bd rounded-3 p-3 p-md-4 mb-4 w-100">
                 <div class="row g-3 align-items-end">
                     <div class="col-12 col-md-7 col-lg-8">
                         <label for="buscar" class="form-label small fw-bold">Buscar por nombre, código o datos del registro</label>
-                        <input type="text" name="buscar" id="buscar" class="form-control" value="<?= htmlspecialchars($buscar) ?>">
+                        <input type="text" name="buscar" id="buscar" class="form-control" value="<?= htmlspecialchars($buscar, ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div class="col-12 col-sm-6 col-md-3 col-lg-2">
                         <label for="estado" class="form-label small fw-bold">Estado</label>
@@ -325,6 +341,7 @@ mysqli_stmt_close($stmt);
                             <tr>
                                 <th class="py-3 px-3 border-0">Código</th>
                                 <th class="py-3 px-3 border-0">Libro</th>
+                                <th class="py-3 px-3 border-0">Ejemplar</th>
                                 <th class="py-3 px-3 border-0">Ubicación</th>
                                 <th class="py-3 px-3 border-0">Estado físico</th>
                                 <th class="py-3 px-3 border-0">Disponibilidad</th>
@@ -335,11 +352,12 @@ mysqli_stmt_close($stmt);
                             <?php if (!empty($ejemplares)): ?>
                                 <?php foreach ($ejemplares as $ej): ?>
                                     <tr>
-                                        <td class="py-3 px-3"><?= htmlspecialchars($ej['CODIGO_EJEMPLAR']) ?></td>
-                                        <td class="py-3 px-3"><?= htmlspecialchars($ej['TITULO']) ?></td>
-                                        <td class="py-3 px-3"><?= htmlspecialchars($ej['LOCALIZACION']) ?></td>
-                                        <td class="py-3 px-3"><?= htmlspecialchars($ej['ESTADO_FISICO']) ?></td>
-                                        <td class="py-3 px-3"><?= htmlspecialchars($ej['DISPONIBILIDAD']) ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars((string)$ej['CODIGO_EJEMPLAR'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars((string)$ej['TITULO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars(obtenerNumeroEjemplar((string)$ej['CODIGO_EJEMPLAR']), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars((string)$ej['LOCALIZACION'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars((string)$ej['ESTADO_FISICO'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="py-3 px-3"><?= htmlspecialchars((string)$ej['DISPONIBILIDAD'], ENT_QUOTES, 'UTF-8') ?></td>
                                         <td class="py-3 px-3 text-nowrap">
                                             <a href="ejemplar_registrar.php?id=<?= (int)$ej['ID_EJEMPLAR'] ?>" class="text-decoration-none text-dark">Ver / editar</a>
                                         </td>
@@ -347,7 +365,7 @@ mysqli_stmt_close($stmt);
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted">No hay ejemplares registrados todavía.</td>
+                                    <td colspan="7" class="text-center py-4 text-muted"><?= ($buscar !== '' || $estado !== '') ? 'No se encontraron ejemplares con estos filtros.' : 'No hay ejemplares registrados todavía.' ?></td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
