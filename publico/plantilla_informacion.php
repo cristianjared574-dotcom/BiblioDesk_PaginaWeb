@@ -43,6 +43,18 @@ if (!isset($titulo, $secciones)) {
         .pagina-informativa .derechos-bd { color: #cbbba6; font-size: .78rem; }
         .enlace-fuente { color: #6d422b; }
         .enlace-fuente:hover, .enlace-fuente:focus { color: #3b2316; }
+
+        .btn-volver-inicio {
+            background-color: #F4E9D4;
+            border-color: #F4E9D4;
+            color: #2C241E;
+        }
+
+        .btn-volver-inicio:hover {
+            background-color: #E7D8B5;
+            border-color: #E7D8B5;
+            color: #2C241E;
+        }
     </style>
 </head>
 <body class="pagina-informativa">
@@ -106,7 +118,7 @@ if (!isset($titulo, $secciones)) {
             </section>
         <?php endif; ?>
         <?php if ($mostrarVolver ?? false): ?>
-            <a class="btn btn-light fw-semibold mt-4" href="index.php">Volver al inicio</a>
+            <a class="btn btn-volver-inicio fw-semibold mt-4" href="index.php">Volver al inicio</a>
         <?php endif; ?>
     </main>
 

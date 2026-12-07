@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/_datos_inicio.php';
 
+$enlaceCatalogo = 'catalogo.php';
 $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : ($verCatalogo ? 'Catálogo' : 'Inicio');
 ?>
 <!DOCTYPE html>
@@ -35,6 +36,8 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
         .footer-bd a:hover { color: #ffffff; text-decoration: underline; }
         .contenido-bd { max-width: 1112px; padding-block: 40px 60px; }
         .portada-inicio {
+            position: relative;
+            isolation: isolate;
             display: grid;
             grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
             align-items: center;
@@ -43,6 +46,16 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
             padding: 36px 40px;
             background: var(--bd-beige);
             border-radius: 14px;
+        }
+        .portada-inicio::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            border-radius: inherit;
+            background: url("../uploads/galeria/ilustraciones-biblioteca.jpg") center bottom 14px / min(94%, 920px) auto no-repeat;
+            opacity: .24;
+            pointer-events: none;
         }
         .presentacion-bd { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
         .presentacion-bd > * { margin: 0; }
@@ -106,6 +119,7 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
         .detalle-bd img { width: min(100%, 250px); max-height: 350px; display: block; margin-inline: auto; object-fit: contain; }
         @media (max-width: 991.98px) {
             .portada-inicio { padding: 30px 26px; min-height: auto; }
+            .portada-inicio::before { background-size: min(94%, 740px) auto; }
             .presentacion-bd { gap: 18px; }
             .resena-inicio img { height: 210px; }
             .carrusel-libros { padding-right: 48px; }
@@ -114,6 +128,7 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
         }
         @media (max-width: 767.98px) {
             .portada-inicio { grid-template-columns: 1fr; row-gap: 28px; padding: 24px; }
+            .portada-inicio::before { background-size: calc(100% - 24px) auto; }
             .contenido-bd { padding-block: 24px 40px; }
             .carrusel-libros { padding-left: 42px; padding-right: 42px; }
             .siguiente-libro { right: 0; }
@@ -144,7 +159,7 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
                             <li><a class="dropdown-item" href="objetivos.php">Objetivos</a></li>
                         </ul>
                     </li>
-                    <li class="nav-item"><a class="nav-link" href="catalogo.php">Catálogo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="<?= inicio_e($enlaceCatalogo) ?>">Catálogo</a></li>
                     <li class="nav-item"><a class="nav-link" href="noticias.php">Noticias</a></li>
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         <a href="../privado/login.php" class="btn btn-light btn-sm fw-semibold px-3">Iniciar sesión</a>
@@ -156,7 +171,7 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
 
     <main class="container-fluid px-3 contenido-bd flex-grow-1">
     <?php if ($verLibro): ?>
-        <a href="index.php#catalogo" class="enlace-volver d-inline-block mb-4">Volver al catálogo</a>
+        <a href="<?= inicio_e($enlaceCatalogo) ?>" class="enlace-volver d-inline-block mb-4">Volver al catálogo</a>
         <?php if ($libroDetalle): ?>
             <article class="detalle-bd row g-4 mx-0 align-items-center">
                 <div class="col-md-4">
@@ -186,7 +201,7 @@ $tituloPagina = $verLibro ? ($libroDetalle['titulo'] ?? 'Detalle del libro') : (
                     <p class="tema-bd">DESCUBRE TU PRÓXIMA LECTURA</p>
                     <h1 id="tituloInicio">Una historia te está esperando.</h1>
                     <p class="texto-bd">Explora el catálogo, encuentra tu próximo libro y vive la biblioteca a tu manera.</p>
-                    <a class="btn btn-dorado" href="<?= inicio_e($enlaceCatalogo) ?>">Ver todo el catálogo</a>
+                    <a class="btn btn-dorado" href="<?= inicio_e($enlaceCatalogo) ?>">Explorar catálogo</a>
                 </div>
                 <div id="carruselLibros" class="carousel slide carrusel-libros" aria-label="Libros destacados" data-bs-interval="false">
                     <div class="carousel-inner" aria-live="polite">
