@@ -88,6 +88,16 @@ $esCategoriaDerechos = (mb_strtolower($filtroCat, 'UTF-8') === 'derechos de los 
         }
         .navbar-bd .nav-link { color: #f5efe6; font-size: 0.92rem; padding: 0.4rem 0.75rem; }
         .navbar-bd .nav-link:hover, .navbar-bd .nav-link:focus, .navbar-bd .nav-link.active { color: #f3ead3; }
+        .navbar-bd .navbar-toggler {
+            border-color: rgba(245, 239, 230, 0.45);
+            padding: 0.35rem 0.6rem;
+        }
+        .navbar-bd .navbar-toggler:focus {
+            box-shadow: 0 0 0 0.2rem rgba(243, 234, 211, 0.25);
+        }
+        .navbar-bd .navbar-toggler-icon {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(245, 239, 230, 0.95)' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2.2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+        }
         .dropdown-menu-bd .dropdown-item:hover, .dropdown-menu-bd .dropdown-item:focus { background-color: #e7d8b5; color: #2c241e; }
 
         .btn-filtro-bd {
@@ -133,10 +143,10 @@ $esCategoriaDerechos = (mb_strtolower($filtroCat, 'UTF-8') === 'derechos de los 
         <div class="container-fluid px-0">
             <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
 
-            <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
                     aria-expanded="false" aria-label="Alternar navegación">
-                <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
+                <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">

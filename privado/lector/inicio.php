@@ -86,6 +86,16 @@ mysqli_stmt_close($stmt);
         .btn-crema { background-color: #f3ead3; color: #2c241e; border: 0; }
         .btn-crema:hover { background-color: #e7d8b5; color: #2c241e; }
         .table thead th { background-color: #f3ead3; }
+        .toggler-lector {
+            border-color: rgba(245, 239, 230, 0.5);
+            padding: 0.35rem 0.6rem;
+        }
+        .toggler-lector:focus {
+            box-shadow: 0 0 0 0.2rem rgba(243, 234, 211, 0.25);
+        }
+        .toggler-lector .navbar-toggler-icon {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(245, 239, 230, 0.95)' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2.2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+        }
     </style>
 </head>
 <body>
@@ -93,24 +103,35 @@ mysqli_stmt_close($stmt);
     <div class="row g-0 min-vh-100">
 
         <!-- Menú lateral -->
-        <aside class="col-md-3 col-xl-2 bg-cafe text-white">
-            <div class="position-sticky top-0 p-3">
-                <a href="inicio.php" class="text-decoration-none text-white d-block px-2 mb-3">
-                    <div class="fw-bold fs-4 serif text-white">BiblioDesk</div>
-                    <div class="small" style="font-size: 0.65rem; letter-spacing: 0.08em;">UN ESPACIO PARA DESCUBRIR</div>
-                </a>
+        <aside class="col-md-3 col-xl-2 bg-cafe text-white sticky-top">
+            <div class="position-md-sticky top-0 p-3">
+                <div class="d-flex align-items-center justify-content-between mb-md-3">
+                    <a href="inicio.php" class="text-decoration-none text-white d-block px-2">
+                        <div class="fw-bold fs-4 serif text-white">BiblioDesk</div>
+                        <div class="small" style="font-size: 0.65rem; letter-spacing: 0.08em;">UN ESPACIO PARA DESCUBRIR</div>
+                    </a>
 
-                <div class="sidebar-label px-2 mb-2">LECTOR</div>
+                    <button class="navbar-toggler toggler-lector d-md-none" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#menuLectorBD"
+                            aria-controls="menuLectorBD" aria-expanded="false"
+                            aria-label="Alternar menú">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                </div>
 
-                <nav class="nav nav-pills flex-column mb-3">
-                    <a href="inicio.php" class="nav-link text-white active">Mi cuenta</a>
-                    <a href="catalogo.php" class="nav-link text-white">Catálogo</a>
-                    <a href="mis_solicitudes.php" class="nav-link text-white">Mis solicitudes</a>
-                    <a href="mis_prestamos.php" class="nav-link text-white">Mis préstamos</a>
-                    <a href="mi_perfil.php" class="nav-link text-white">Mi perfil</a>
-                </nav>
+                <div class="collapse d-md-block mt-3 mt-md-0" id="menuLectorBD">
+                    <div class="sidebar-label px-2 mb-2">LECTOR</div>
 
-                <a href="../logout.php" class="btn btn-crema btn-sm fw-semibold">Cerrar sesión</a>
+                    <nav class="nav nav-pills flex-column mb-3">
+                        <a href="inicio.php" class="nav-link text-white active">Mi cuenta</a>
+                        <a href="catalogo.php" class="nav-link text-white">Catálogo</a>
+                        <a href="mis_solicitudes.php" class="nav-link text-white">Mis solicitudes</a>
+                        <a href="mis_prestamos.php" class="nav-link text-white">Mis préstamos</a>
+                        <a href="mi_perfil.php" class="nav-link text-white">Mi perfil</a>
+                    </nav>
+
+                    <a href="../logout.php" class="btn btn-crema btn-sm fw-semibold">Cerrar sesión</a>
+                </div>
             </div>
         </aside>
 
