@@ -84,6 +84,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .navbar-bd, .footer-bd { background-color: #3b2316; color: #f5efe6; }
         .navbar-bd .nav-link { color: #f5efe6; font-size: 0.92rem; padding: 0.4rem 0.75rem; }
         .navbar-bd .nav-link:hover, .navbar-bd .nav-link:focus, .navbar-bd .nav-link.active { color: #f3ead3; }
+        .navbar-bd .navbar-toggler {
+            border-color: rgba(245, 239, 230, 0.5);
+            padding: 0.35rem 0.6rem;
+        }
+        .navbar-bd .navbar-toggler:focus {
+            box-shadow: 0 0 0 0.2rem rgba(243, 234, 211, 0.25);
+        }
+        .navbar-bd .navbar-toggler-icon {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(245, 239, 230, 0.95)' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2.2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+        }
         .btn-guinda { background-color: #691b14; color: #ffffff; border: none; border-radius: 7px; }
         .btn-guinda:hover, .btn-guinda:focus, .btn-guinda:active { background-color: #51130e; color: #ffffff; }
         .form-control { background-color: #fcfaf5; border-color: #e6decb; }
@@ -93,14 +103,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-    <nav class="navbar navbar-expand-lg navbar-bd px-3 px-md-5 py-3 sticky-top">
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-bd px-3 px-md-5 py-3 sticky-top">
         <div class="container-fluid px-0">
             <a class="navbar-brand text-white fw-bold fs-4 mb-0" href="index.php">BiblioDesk</a>
 
-            <button class="navbar-toggler border-light" type="button" data-bs-toggle="collapse"
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#menuPrincipalBD" aria-controls="menuPrincipalBD"
                     aria-expanded="false" aria-label="Alternar navegación">
-                <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
+                <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse justify-content-end" id="menuPrincipalBD">
