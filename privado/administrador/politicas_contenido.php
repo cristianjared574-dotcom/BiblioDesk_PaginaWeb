@@ -966,9 +966,6 @@ if ($stmtLegalGet) {
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar pregunta</button>
                             <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formPregunta">Cancelar</button>
-                            <?php if ((int)$faqEditar['ID_PREGUNTA'] > 0): ?>
-                                <a href="politicas_contenido.php?tab=preguntas&pagina_faq=<?= $paginaFaq ?>" class="btn-crema-bd">Cancelar edición</a>
-                            <?php endif; ?>
                         </div>
                     </form>
                 </div>
@@ -1088,9 +1085,6 @@ if ($stmtLegalGet) {
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar servicio</button>
                             <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formServicio">Cancelar</button>
-                            <?php if ((int)$srvEditar['ID_SERVICIO'] > 0): ?>
-                                <a href="politicas_contenido.php?tab=servicios&pagina_srv=<?= $paginaSrv ?>" class="btn-crema-bd">Cancelar edición</a>
-                            <?php endif; ?>
                         </div>
                     </form>
                 </div>
@@ -1214,9 +1208,6 @@ if ($stmtLegalGet) {
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn-vino-bd">Guardar noticia</button>
                             <button type="button" class="btn-crema-bd" data-bs-toggle="collapse" data-bs-target="#formNoticia">Cancelar</button>
-                            <?php if ((int)$notEditar['ID_NOTICIA'] > 0): ?>
-                                <a href="politicas_contenido.php?tab=noticias&pagina_not=<?= $paginaNot ?>" class="btn-crema-bd">Cancelar edición</a>
-                            <?php endif; ?>
                         </div>
                     </form>
                 </div>
